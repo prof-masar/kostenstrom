@@ -108,10 +108,20 @@ function actions(html) {
   return `<div class="actions">${html}</div>`;
 }
 
+const STATION_KURZ = { start: "Überblick", bezug: "Bezug", arten: "Arten", stellen: "Stellen", traeger: "Träger", ende: "Ergebnis" };
+
 function fluss() {
-  const idx = Math.max(0, STATIONEN.indexOf(stand.station));
-  const pct = stand.station === "ende" || stand.stationFertig.ende ? 100 : (idx / (STATIONEN.length - 1)) * 100;
-  return `<div class="strom-leiste" aria-hidden="true"><i style="width:${pct}%"></i></div>`;
+  const erledigt = STATIONEN.filter((id) => stand.stationFertig[id]).length;
+  const aktuell = STATION_KURZ[stand.station] || "";
+  const items = STATIONEN.map((id) => {
+    const on = stand.station === id;
+    const done = !!stand.stationFertig[id];
+    const cls = ["seg", on ? "on" : "", done ? "done" : ""].filter(Boolean).join(" ");
+    return `<li class="${cls}"><button type="button" data-go="${id}" aria-current="${on ? "step" : "false"}">${STATION_KURZ[id]}</button></li>`;
+  }).join("");
+  return `<nav class="station-fortschritt" aria-label="Fortschritt: ${aktuell}, ${erledigt} von ${STATIONEN.length} erledigt">
+    <ol>${items}</ol>
+  </nav>`;
 }
 
 function render() {
@@ -136,9 +146,6 @@ function render() {
 }
 
 function renderStart() {
-  const skip = reduced || ui.animSkip || stand.stationFertig.start;
-  if (skip) document.body.classList.add("skip-anim");
-  else document.body.classList.remove("skip-anim");
   return `
   <section class="szene-app">
     <img src="assets/baeckerei_aquarell_weit.jpg" alt="Aquarell der Backstube, Brot und eine angeschnittene Sachertorte.">
@@ -149,7 +156,6 @@ function renderStart() {
     </div>
   </section>
   <main class="inhalt">
-    <div class="fluss-spiel" aria-hidden="true"><span></span></div>
     <div class="stationen-grid">
       ${[
         ["1", "Bezugskalkulation", "Was kostet das Mehl, wenn es in der Backstube steht?", formatEur(FALL.summen.fertigungsmaterial, { withEuro: true })],
@@ -158,9 +164,7 @@ function renderStart() {
         ["4", "Träger und Preis", "Tippe einen Nettopreis. Grün ist Gewinn, rot ist Verlust.", "Plan " + formatEur(FALL.summen.plan_betriebsergebnis, { withEuro: true })],
       ].map(([nr, t, p, a]) => `<div class="st-card" style="cursor:default"><div class="nr">${nr}</div><h3>${t}</h3><p>${p}</p><div class="amt">${a}</div></div>`).join("")}
     </div>
-    ${actions(`<button type="button" class="btn" id="btnStart">Fall starten</button>
-      <button type="button" class="btn ghost" id="btnAnim">${skip ? "Animation ansehen" : "Animation überspringen"}</button>
-      <span class="hint">Die Animation erklärt die Idee, das Rechnen kommt danach. Bei reduzierter Bewegung bleibt die Szene ruhig.</span>`)}
+    ${actions(`<button type="button" class="btn" id="btnStart">Fall starten</button>`)}
   </main>`;
 }
 
@@ -694,14 +698,6 @@ function bind() {
     ui.animSkip = true;
     gehen("bezug");
   };
-  const anim = $("#btnAnim");
-  if (anim) anim.onclick = () => {
-    ui.animSkip = !ui.animSkip && !reduced ? true : false;
-    if (anim.textContent.includes("ansehen")) ui.animSkip = false;
-    else ui.animSkip = true;
-    render();
-  };
-
   document.querySelectorAll("[data-mat]").forEach((b) => b.onclick = () => {
     merkeBezugFelder();
     ui.materialId = b.dataset.mat;

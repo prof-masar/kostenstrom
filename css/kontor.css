@@ -103,8 +103,29 @@ main.inhalt{flex:1;padding:12px 22px 0;max-width:1280px;width:100%;margin:0 auto
 .xp{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 
 /* Animation / Fluss */
-.strom-leiste{height:10px;border-radius:99px;background:#E0D4BF;overflow:hidden;margin:6px 22px 0}
-.strom-leiste i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--weizen),var(--roggen),var(--butter),var(--kakao),var(--lohn),var(--energie),var(--gold),var(--ok));transition:width .8s ease}
+/* Statische Stationsschritte, keine Bewegung, kein Ladebalken */
+.station-fortschritt{margin:6px 22px 0;padding:0 0 6px}
+.station-fortschritt ol{display:flex;gap:6px;list-style:none;margin:0;padding:0}
+.station-fortschritt li{flex:1 1 0;min-width:0}
+.station-fortschritt button{
+  width:100%;display:flex;flex-direction:column;align-items:stretch;gap:4px;
+  background:transparent;border:0;padding:0;cursor:pointer;color:var(--muted);
+  font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;font-family:inherit;
+  box-sizing:border-box;text-align:center;
+}
+.station-fortschritt button::before{
+  content:"";display:block;width:100%;height:8px;border-radius:3px;
+  background:#EFE6D6;border:1px solid var(--line);box-sizing:border-box;
+}
+.station-fortschritt li.done button::before{background:#C9A24A;border-color:#7A5616}
+.station-fortschritt li.on button{color:var(--ink)}
+.station-fortschritt li.on button::before{background:var(--ink);border-color:var(--ink);box-shadow:0 0 0 1px var(--gold)}
+.station-fortschritt li.done.on button::before{background:var(--ink);border-color:var(--ink);box-shadow:0 0 0 1px var(--gold)}
+@media (max-width:600px){
+  .station-fortschritt{margin:4px 12px 0}
+  .station-fortschritt ol{gap:4px}
+  .station-fortschritt button{font-size:9px;letter-spacing:.03em}
+}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }
@@ -128,11 +149,7 @@ main.inhalt{flex:1;padding:12px 22px 0;max-width:1280px;width:100%;margin:0 auto
 .st-card .amt{margin-top:8px;font-family:"Playfair Local",Georgia,serif;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
 .st-card p{margin:0;font-size:13px;color:var(--muted)}
 
-/* Kostenstrom-Animation */
-.fluss-spiel{height:14px;border-radius:99px;margin:10px 0 16px;background:#E0D4BF;overflow:hidden;position:relative}
-.fluss-spiel span{position:absolute;inset:0;width:0;background:linear-gradient(90deg,var(--weizen),var(--roggen),var(--butter),var(--kakao),var(--lohn),var(--energie),var(--gold),var(--ok));border-radius:99px;animation:fluss 10s ease forwards}
-@keyframes fluss{from{width:0}to{width:100%}}
-body.reduced .fluss-spiel span,body.skip-anim .fluss-spiel span{animation:none;width:100%}
+/* Die frühere Verlaufs-Animation (fluss-spiel) ist entfernt: sie wirkte wie ein Ladebalken. */
 
 /* Aktionen unten, nie hinter der Browserleiste */
 .actions{position:sticky;bottom:0;z-index:8;display:flex;flex-wrap:wrap;gap:8px;align-items:center;
