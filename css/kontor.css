@@ -314,11 +314,19 @@ main.inhalt{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 @media (max-width:700px){.zeile-kopf{display:block}.zeile-kopf .pills{margin-top:8px}}
 
 
-/* Bezug: Aktionen im Grid, am Handy klebrig unten */
-.bezug-layout{display:grid;grid-template-columns:1.3fr .7fr;grid-template-areas:"kette seite" "kette aktion";gap:14px;align-items:start}
-.bezug-layout .kette{grid-area:kette}
+/* Bezug: Rechnung links, Kette rechts, Aktionen unten. Am Handy Rechnung einklappbar oben. */
+.bezug-layout{display:grid;grid-template-columns:1.08fr .92fr;grid-template-areas:"beleg kette" "aktion aktion";gap:10px;align-items:stretch}
+@media (min-width:901px){
+  .bezug-layout{max-height:calc(100dvh - 208px);grid-template-rows:minmax(0,1fr) auto}
+  .bezug-layout .beleg-spalte{min-height:0;overflow:hidden;display:flex;flex-direction:column}
+  .bezug-layout .beleg-klapp{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  .bezug-layout .beleg-stapel{flex:1;min-height:0;max-height:none}
+  .bezug-layout .kette{min-height:0;overflow:auto}
+}
+.bezug-layout .beleg-spalte{grid-area:beleg;min-width:0}
+.bezug-layout .kette{grid-area:kette;min-width:0}
 .bezug-layout .seite{grid-area:seite}
-.bezug-layout .actions{grid-area:aktion;position:static;background:none;margin-top:0;padding:8px 0 0}
+.bezug-layout .actions{grid-area:aktion;position:static;background:none;margin-top:0;padding:6px 0 0}
 
 /* Stellen: am Handy zuerst die Schieber */
 @media (max-width:900px){
@@ -401,3 +409,128 @@ body.reduced .stempel-stimmt.anim{opacity:.92}
   .stempel-stimmt{right:8px;top:12px;font-size:16px;padding:3px 8px}
 }
 .card.kette:has(.arbeitskopf) .stempel-stimmt{top:auto;bottom:36px;right:96px}
+
+/* ---------- Belege / Rechnungen (Kontor, statisch) ---------- */
+/* Raster steht weiter oben; hier nur die Belegspalte. */
+.bezug-layout .beleg-spalte{min-width:0}
+.beleg-klapp{margin:0}
+.beleg-klapp > summary{
+  display:none;list-style:none;cursor:pointer;font-weight:700;font-size:13px;
+  padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);
+}
+.beleg-klapp > summary::-webkit-details-marker{display:none}
+.beleg-stapel{display:flex;flex-direction:column;gap:6px;max-height:calc(100dvh - 236px);overflow:auto;padding:0 2px 2px}
+.rechnung{
+  background:#FFFEFA;border:1px solid #2A241C;border-radius:2px;
+  padding:7px 9px 5px;font-size:11.5px;line-height:1.3;color:var(--ink);
+  box-shadow:0 1px 0 rgba(255,255,255,.85) inset, 2px 3px 8px rgba(26,21,16,.06);
+}
+.rechnung.sped{padding:6px 8px 4px;font-size:11px}
+.rechnung.sped .rg-partei:nth-of-type(2){display:none}
+.rechnung.sped .rg-zahlung,.rechnung.sped .rg-iban{display:none}
+.rechnung.intern{border-color:#5A5148}
+.rg-kopf{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px;border-bottom:1px solid var(--ink);padding-bottom:6px}
+.rg-kopf-3{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:start}
+.rg-kopf-3 .rg-partei{margin:0}
+.rg-kopf-3 .rg-meta{min-width:9.5rem}
+.rg-partei{font-size:11px;margin:0 0 6px}
+.rg-rolle{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:1px}
+.rg-meta{text-align:right;font-size:11px;line-height:1.35}
+.rg-titel{font-family:"Playfair Local",Georgia,serif;font-size:17px;font-weight:700;letter-spacing:.03em;line-height:1.1;margin-bottom:2px}
+.rg-pos,.rg-sum{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.rg-pos th{font-size:9px;letter-spacing:.06em;text-transform:uppercase;text-align:left;border-bottom:1px solid var(--ink);padding:2px 4px;color:var(--muted)}
+.rg-pos td{padding:1px 4px;border-bottom:1px solid #E6DCC8;vertical-align:top}
+.rg-pos td.r,.rg-pos th.r,.rg-sum td.r{text-align:right;white-space:nowrap}
+.rg-pos tr.sum td{font-weight:700;border-top:1px solid var(--ink);border-bottom:none}
+.rg-sum{margin-top:4px}
+.rg-sum td{padding:1px 4px}
+.rg-sum tr:last-child td{font-weight:700;border-top:1px solid var(--ink);padding-top:3px}
+.rg-zahlung{font-size:11px;margin:5px 0 2px}
+.rg-zahlung .zug{white-space:nowrap}
+.bezug-intro{margin:0 0 4px;font-size:13px}
+.bezug-kette h3{margin:0 0 2px}
+.bezug-kette > p.muted{margin:0 0 4px!important}
+.rg-k{font-weight:700}
+.rg-iban{font-size:10px;color:var(--muted);margin:2px 0 0}
+.rg-fuss{font-size:9px;color:var(--muted);margin:4px 0 0}
+.rg-leistung{margin:2px 0 4px;font-size:11px}
+.zug{
+  display:inline-block;margin:0;padding:0 3px;font:inherit;font-variant-numeric:tabular-nums;
+  font-weight:700;color:var(--ink);background:#FBF3DC;border:1px solid var(--gold);
+  border-radius:3px;cursor:grab;line-height:1.3;
+}
+.zug:hover,.zug:focus-visible{background:#F3E6C0;outline:2px solid var(--gold);outline-offset:1px}
+.zug:active{cursor:grabbing}
+.zug-nein{background:#F7EEE8;border-style:dashed;border-color:#B8897A;cursor:pointer;font-weight:600}
+.zug-nein:hover,.zug-nein:focus-visible{outline-color:#8F1A1A}
+.zug-abgewiesen{box-shadow:0 0 0 2px var(--bad)}
+.zug-geist{
+  position:fixed;z-index:80;pointer-events:none;
+  background:#FBF3DC;border:1px solid var(--gold);border-radius:3px;
+  padding:2px 7px;font-weight:700;font-variant-numeric:tabular-nums;font-size:13px;
+  box-shadow:var(--shadow);color:var(--ink);font-family:inherit;white-space:nowrap;
+}
+.zug-geist-nein{background:#F6E4DF;border-color:#B8897A}
+.zug-hinweis{
+  margin:6px 0 0;padding:7px 9px;border-radius:8px;background:#FBF3DC;
+  border:1px solid var(--line);font-size:13px;color:var(--ink);
+}
+.zug-hinweis.nein{background:var(--bad-soft);border-color:#D4A09A}
+tr.feld-aktiv td{background:#FBF3DC}
+tr.feld-aktiv input{border-color:var(--accent)}
+.bezug-kette .kette-kompakt{font-size:13.5px}
+.bezug-kette .kette-kompakt td{padding:1px 5px}
+.bezug-kette .kette-kompakt input{padding:3px 7px;font-size:14px;width:7.6rem}
+.bezug-intro{margin:2px 0 6px;font-size:13.5px}
+
+@media (max-width:900px){
+  .bezug-layout{display:flex;flex-direction:column;gap:10px}
+  .beleg-klapp{order:0}
+  .beleg-klapp > summary{display:block}
+  .beleg-klapp[open] > summary{border-radius:10px 10px 0 0;border-bottom-color:transparent}
+  .beleg-klapp[open] .beleg-stapel{border:1px solid var(--line);border-top:0;padding:8px;border-radius:0 0 10px 10px;max-height:none}
+  .bezug-layout .card.kette{order:1}
+  .bezug-layout .actions{order:2;position:sticky;bottom:0;z-index:8}
+  .rg-titel{font-size:15px}
+}
+
+/* Kostenarten: echte Belege statt loser Pillen */
+.arten-zuordnung{display:grid;grid-template-columns:minmax(240px,280px) 1fr;gap:12px;align-items:start}
+.arten-karten{display:flex;flex-direction:column;gap:8px;max-height:calc(100dvh - 260px);overflow:auto}
+.arten-karte{
+  text-align:left;background:#FFFEFA;border:1px solid #2A241C;border-radius:2px;
+  padding:7px 9px;cursor:grab;font:inherit;color:inherit;box-shadow:var(--shadow);
+}
+.arten-karte.wahl{outline:2px solid var(--accent);background:#FBF3DC}
+.arten-karte.ok{border-color:#8BB88A}
+.arten-karte.bad{border-color:#D4A09A}
+.arten-karte-k{font-size:9px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.arten-karte strong{display:block;font-size:13px;margin:1px 0}
+.arten-griffe{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.beleg-griff{
+  font-size:10px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;
+  border:1px solid var(--line);background:#fff;border-radius:3px;padding:2px 6px;cursor:pointer;font-family:inherit;
+}
+.beleg-griff:hover,.beleg-griff:focus-visible{border-color:var(--gold-dark);background:#FBF3DC}
+.arten-bueb-layout{display:grid;grid-template-columns:minmax(280px,0.95fr) 1.15fr;gap:12px;align-items:start}
+.beleg-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}
+.beleg-tab{
+  font-size:10px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;
+  border:1px solid var(--line);background:#fff;border-radius:3px;padding:3px 7px;cursor:pointer;font-family:inherit;color:var(--muted);
+}
+.beleg-tab.on{background:var(--ink);color:var(--gold-hi);border-color:var(--ink)}
+.arten-bueb-layout .beleg-stapel{max-height:calc(100dvh - 280px)}
+.arten-bueb-layout .bueb-tbl{font-size:12.5px}
+.arten-bueb-layout .bueb-tbl th{padding:2px 5px}
+.arten-bueb-layout .bueb-tbl td{padding:1px 5px}
+.arten-bueb-layout .bueb-tbl input{width:6.4rem;padding:2px 6px;font-size:13px}
+.arten-bueb-layout .card.kette{max-height:calc(100dvh - 210px);overflow:auto}
+.arten-bueb-layout + .actions,.arten-bueb-aktion{grid-column:1/-1}
+@media (max-width:900px){
+  .arten-zuordnung,.arten-bueb-layout{grid-template-columns:1fr}
+  .arten-karten{max-height:none}
+  .arten-bueb-layout .beleg-klapp > summary{display:block}
+}
+@media (prefers-reduced-motion:reduce){
+  .zug-geist{display:none}
+}

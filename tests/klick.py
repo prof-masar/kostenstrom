@@ -32,6 +32,41 @@ def alle_ausgefuellt(page, attr):
     )
 
 
+
+def pruefe_belege(page, label):
+    """Rechnung sichtbar, Betrag fliegt in das aktive Feld, USt nicht ziehbar."""
+    page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', reset: true, materialId: 'weizenmehl' })")
+    page.wait_for_timeout(200)
+    n_rec = page.locator(".rechnung").count()
+    assert n_rec >= 2, f"{label}: erwartete Lieferanten- und Speditionsrechnung, gefunden {n_rec}"
+    assert page.locator("[data-zug-art='ust']").count() >= 1, f"{label}: keine USt-Marke"
+    assert page.locator("[data-zug-feld='listeneinkaufspreis']").count() >= 1, f"{label}: Listeneinkaufspreis nicht markiert"
+    # Standard: erstes leeres Feld ist aktiv (Listeneinkaufspreis). Antippen füllt es.
+    page.locator("[data-zug-feld='listeneinkaufspreis']").first.click()
+    page.wait_for_timeout(700)
+    val = page.locator("input[data-feld='listeneinkaufspreis']").input_value()
+    assert "440" in val.replace("\u202f", " ").replace("\xa0", " ").replace(" ", ""), f"{label}: Listenpreis nicht gesetzt: {val!r}"
+    # Auch die Tastatur: Rabatt-Feld aktivieren, Enter auf der Marke
+    page.locator("input[data-feld='rabatt']").click()
+    page.wait_for_timeout(80)
+    page.locator("[data-zug-feld='rabatt']").first.focus()
+    page.locator("[data-zug-feld='rabatt']").first.press("Enter")
+    page.wait_for_timeout(700)
+    rab = page.locator("input[data-feld='rabatt']").input_value()
+    assert "144" in rab.replace(" ", ""), f"{label}: Rabatt per Tastatur nicht gesetzt: {rab!r}"
+    # USt darf das aktive Feld nicht füllen
+    page.locator("input[data-feld='zielpreis']").click()
+    page.wait_for_timeout(80)
+    page.locator("[data-zug-art='ust']").first.click()
+    page.wait_for_timeout(650)
+    ziel = page.locator("input[data-feld='zielpreis']").input_value().strip()
+    assert ziel == "", f"{label}: USt landete im Zielpreis: {ziel!r}"
+    assert page.locator(".zug-hinweis").count() > 0, f"{label}: kein Hinweis nach USt"
+    hint = page.locator(".zug-hinweis").inner_text()
+    assert "nicht" in hint.lower() and ("ust" in hint.lower() or "umsatzsteuer" in hint.lower()), f"{label}: Hinweis unpassend: {hint}"
+    print(f"  {label}: Belege ok, USt nicht ziehbar, Beträge fliegen ins aktive Feld")
+
+
 def durchlauf(page, label, shots=False):
     page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', reset: true })")
     page.wait_for_timeout(200)
@@ -210,6 +245,7 @@ def main():
                 page.evaluate("() => document.fonts.ready")
                 page.wait_for_timeout(150)
                 try:
+                    pruefe_belege(page, "beleg-"+label)
                     durchlauf(page, label, shots=shots)
                 except Exception as e:
                     dest = SHOTS / f"FEHLER_{label}.png"
