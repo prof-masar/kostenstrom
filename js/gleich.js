@@ -88,7 +88,7 @@ export function hinweisQuelle(feld, fehlt) {
 export function pruefeGleichFeld(werte, feld, soll) {
   const def = GLEICH_KETTE[feld];
   if (!def || !soll) {
-    return { ok: false, fehlt: [], falsch: [], hinweis: "Dieses Feld rechnet nicht selbst.", ergebnis: null, schritte: [], problem: null };
+    return { ok: false, fehlt: [], falsch: [], hinweis: "Dieses Feld rechnet nicht selbst.", ergebnis: null, startCents: null, schritte: [], problem: null };
   }
   const fehlt = [];
   const falsch = [];
@@ -105,21 +105,25 @@ export function pruefeGleichFeld(werte, feld, soll) {
       falsch,
       hinweis: hinweisQuelle(problem, fehlt.includes(problem)),
       ergebnis: null,
+      startCents: null,
       schritte: gleichSchritte(feld),
       problem,
     };
   }
-  const ergebnis = def.rechnen(wertCents(werte, def.quellen[0]), wertCents(werte, def.quellen[1]));
-  return { ok: true, fehlt, falsch, hinweis: null, ergebnis, schritte: gleichSchritte(feld), problem: null };
+  const startCents = wertCents(werte, def.quellen[0]);
+  const ergebnis = def.rechnen(startCents, wertCents(werte, def.quellen[1]));
+  return { ok: true, fehlt, falsch, hinweis: null, ergebnis, startCents, schritte: gleichSchritte(feld), problem: null };
 }
 
 /** Kostenspalte im BÜB: Aufwand − Abgrenzung + Abgrenzung. */
 export function gleichBuebErgebnis(zeile) {
   if (!zeile) return { ok: false, ergebnis: null, schritte: [] };
-  const ergebnis = cents(zeile.aufwand) - cents(zeile.abgrenzung_minus || 0) + cents(zeile.abgrenzung_plus || 0);
+  const startCents = cents(zeile.aufwand);
+  const ergebnis = startCents - cents(zeile.abgrenzung_minus || 0) + cents(zeile.abgrenzung_plus || 0);
   return {
     ok: true,
     ergebnis,
+    startCents,
     schritte: [
       { art: "zelle", id: "aufwand" },
       { art: "zelle", id: "minus" },

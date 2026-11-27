@@ -700,22 +700,34 @@ function leuchteSchritt(schritt) {
   }
 }
 
-function schreibeErgebnis(inp, centsWert, dann) {
+/** Ein Durchlauf: erstes Feld, Pause, Zeichen plus zweiter Wert, Pause, dann vom ersten Wert zum Ergebnis. Etwa 3,6 s. */
+const GLEICH_ANIM = {
+  ersteMs: 1000,
+  pauseMs: 250,
+  zweiteMs: 1000,
+  pauseDanachMs: 200,
+  zaehlMs: 1200,
+};
+
+function schreibeErgebnis(inp, vonCents, nachCents, dann) {
   const fertig = () => {
-    inp.value = formatEur(fromCents(centsWert));
+    inp.value = formatEur(fromCents(nachCents));
     if (dann) dann();
   };
   if (motionReduziert()) {
     fertig();
     return;
   }
-  const dauer = 420;
+  const von = Number(vonCents) || 0;
+  const nach = Number(nachCents);
+  const dauer = GLEICH_ANIM.zaehlMs;
+  inp.value = formatEur(fromCents(von));
   const start = performance.now();
   const tick = (t) => {
     if (!gleichLauf) { fertig(); return; }
     const p = Math.min(1, (t - start) / dauer);
-    const eased = 1 - (1 - p) * (1 - p);
-    inp.value = formatEur(fromCents(Math.round(centsWert * eased)));
+    const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    inp.value = formatEur(fromCents(Math.round(von + (nach - von) * eased)));
     if (p < 1) gleichLauf.raf = requestAnimationFrame(tick);
     else fertig();
   };
@@ -747,9 +759,9 @@ function nachGleichSpeichern(inp) {
   }
 }
 
-function starteGleichFuellen(inp, ergebnis, schritte) {
+function starteGleichFuellen(inp, ergebnis, schritte, startCents) {
   const fertig = () => {
-    schreibeErgebnis(inp, ergebnis, () => {
+    schreibeErgebnis(inp, startCents ?? 0, ergebnis, () => {
       nachGleichSpeichern(inp);
       document.querySelectorAll(".gold-leuchten").forEach((el) => el.classList.remove("gold-leuchten"));
       gleichLauf = null;
@@ -760,11 +772,14 @@ function starteGleichFuellen(inp, ergebnis, schritte) {
     fertig();
     return;
   }
-  const schrittMs = 280;
-  schritte.forEach((s, i) => {
-    gleichLauf.timers.push(setTimeout(() => leuchteSchritt(s), i * schrittMs));
-  });
-  gleichLauf.timers.push(setTimeout(fertig, schritte.length * schrittMs + 40));
+  const a = GLEICH_ANIM;
+  const erste = schritte[0] ? [schritte[0]] : [];
+  const zweite = schritte.slice(1);
+  erste.forEach((s) => leuchteSchritt(s));
+  const tZweite = a.ersteMs + a.pauseMs;
+  gleichLauf.timers.push(setTimeout(() => zweite.forEach(leuchteSchritt), tZweite));
+  const tZaehl = tZweite + a.zweiteMs + a.pauseDanachMs;
+  gleichLauf.timers.push(setTimeout(fertig, tZaehl));
 }
 
 function starteGleichKette(feld) {
@@ -790,7 +805,7 @@ function starteGleichKette(feld) {
   ui.meldung = null;
   const alt = document.querySelector(".bezug-kette .meldung.info, .bezug-kette .meldung.bad");
   if (alt) alt.remove();
-  starteGleichFuellen(inp, r.ergebnis, r.schritte);
+  starteGleichFuellen(inp, r.ergebnis, r.schritte, r.startCents);
 }
 
 function starteGleichBueb(kostenartId) {
@@ -803,7 +818,7 @@ function starteGleichBueb(kostenartId) {
   const inp = document.querySelector(`input[data-bueb="${kostenartId}"]`);
   if (!inp) return;
   const row = inp.closest("tr");
-  starteGleichFuellen(inp, r.ergebnis, r.schritte.map((s) => ({ ...s, row })));
+  starteGleichFuellen(inp, r.ergebnis, r.schritte.map((s) => ({ ...s, row })), r.startCents);
 }
 
 function bindeGleichFelder() {

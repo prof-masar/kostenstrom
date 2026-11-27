@@ -545,17 +545,22 @@ tr.feld-aktiv input{border-color:var(--accent)}
   -webkit-tap-highlight-color:transparent;caret-color:transparent;
 }
 .rechenzeichen,.gleich-label{display:inline-block;border-radius:6px;padding:1px 4px;margin:-1px -4px}
-.gold-leuchten{animation:goldleuchten .36s ease}
-tr.gold-leuchten td{animation:goldleuchten-zeile .36s ease}
-@keyframes goldleuchten{
+.gold-leuchten{
+  animation:goldleuchten-ein .45s ease both;
+  background:#FBF3DC;color:var(--gold-dark);
+  box-shadow:0 0 0 5px rgba(201,162,74,.45);
+}
+tr.gold-leuchten td{
+  animation:goldleuchten-zeile .45s ease both;
+  background:#FBF3DC;
+}
+@keyframes goldleuchten-ein{
   from{box-shadow:0 0 0 0 rgba(201,162,74,0);background:transparent;color:inherit}
-  40%{box-shadow:0 0 0 5px rgba(201,162,74,.48);background:#FBF3DC;color:var(--gold-dark)}
-  to{box-shadow:0 0 0 0 rgba(201,162,74,0);background:#FBF3DC;color:inherit}
+  to{box-shadow:0 0 0 5px rgba(201,162,74,.45);background:#FBF3DC;color:var(--gold-dark)}
 }
 @keyframes goldleuchten-zeile{
   from{background:transparent}
-  40%{background:#FBF3DC}
-  to{background:#F8F0D8}
+  to{background:#FBF3DC}
 }
 td[data-gleich-zelle].gold-leuchten,span[data-gleich-zelle].gold-leuchten{
   border-radius:6px;

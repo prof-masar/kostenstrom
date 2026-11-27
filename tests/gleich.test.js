@@ -93,6 +93,20 @@ describe("=-Felder der Bezugskette", () => {
     assert.equal(done.stand.bezug.weizenmehl.werte.einstandspreis, 1353);
   });
 
+
+  it("zählt vom ersten Quellwert aus, bei Minus abwärts", () => {
+    const plus = pruefeGleichFeld(voll, "zielpreis", soll);
+    assert.equal(fromCents(plus.startCents), 1296);
+    assert.equal(fromCents(plus.ergebnis), 1350);
+    const minus = pruefeGleichFeld(voll, "kassapreis", soll);
+    assert.equal(fromCents(minus.startCents), 1350);
+    assert.equal(fromCents(minus.ergebnis), 1323);
+    assert.ok(minus.ergebnis < minus.startCents);
+    const rabatt = pruefeGleichFeld(voll, "rabattierter_preis", soll);
+    assert.equal(fromCents(rabatt.startCents), 1440);
+    assert.equal(fromCents(rabatt.ergebnis), 1296);
+  });
+
   it("legt die Aufleuchtschritte vom Betrag über das Rechenzeichen zum zweiten Betrag", () => {
     const s = gleichSchritte("zielpreis");
     assert.equal(s[0].art, "feld");
