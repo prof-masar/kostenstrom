@@ -1,0 +1,122 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { fromCents } from "../js/format.js";
+import {
+  GLEICH_FELDER,
+  istGleichFeld,
+  pruefeGleichFeld,
+  sollKetteMaterial,
+  gleichBuebErgebnis,
+  gleichSchritte,
+} from "../js/gleich.js";
+import { pruefeBezug, loesungBezug, bezugAbschliessen, leererStand, FALL } from "../js/stand.js";
+
+function nurQuellen(werte, feld) {
+  const alle = { ...werte };
+  // leere Ergebnisfelder ab diesem Schritt
+  const idx = GLEICH_FELDER.indexOf(feld);
+  for (const k of GLEICH_FELDER.slice(idx)) alle[k] = "";
+  return alle;
+}
+
+describe("=-Felder der Bezugskette", () => {
+  const soll = sollKetteMaterial("weizenmehl");
+  const voll = loesungBezug("weizenmehl");
+
+  it("kennt die vier Ergebnisfelder", () => {
+    assert.deepEqual(GLEICH_FELDER, ["rabattierter_preis", "zielpreis", "kassapreis", "einstandspreis"]);
+    assert.equal(istGleichFeld("zielpreis"), true);
+    assert.equal(istGleichFeld("skonto"), false);
+  });
+
+  it("rechnet den Zielpreis aus rabattiertem Preis plus Fakturenspesen", () => {
+    const werte = nurQuellen(voll, "zielpreis");
+    werte.rabattierter_preis = voll.rabattierter_preis;
+    werte.fakturenspesen = voll.fakturenspesen;
+    const r = pruefeGleichFeld(werte, "zielpreis", soll);
+    assert.equal(r.ok, true);
+    assert.equal(fromCents(r.ergebnis), 1350);
+    assert.deepEqual(r.schritte.map((s) => s.id), ["rabattierter_preis", "fakturenspesen", "fakturenspesen"]);
+  });
+
+  it("füllt den rabattierten Preis, den Kassapreis und den Einstand", () => {
+    const r1 = pruefeGleichFeld(voll, "rabattierter_preis", soll);
+    const r2 = pruefeGleichFeld(voll, "kassapreis", soll);
+    const r3 = pruefeGleichFeld(voll, "einstandspreis", soll);
+    assert.equal(fromCents(r1.ergebnis), 1296);
+    assert.equal(fromCents(r2.ergebnis), 1323);
+    assert.equal(fromCents(r3.ergebnis), 1353);
+  });
+
+  it("lehnt den Zielpreis ab, wenn Fakturenspesen fehlen", () => {
+    const werte = { ...voll, fakturenspesen: "", zielpreis: "", kassapreis: "", einstandspreis: "" };
+    const r = pruefeGleichFeld(werte, "zielpreis", soll);
+    assert.equal(r.ok, false);
+    assert.equal(r.problem, "fakturenspesen");
+    assert.equal(r.hinweis, "Zuerst Fakturenspesen richtig eintragen.");
+    assert.equal(r.ergebnis, null);
+  });
+
+  it("markiert ein falsches Skonto und rechnet den Kassapreis nicht", () => {
+    const werte = { ...voll, skonto: 28.8, kassapreis: "", einstandspreis: "" };
+    const r = pruefeGleichFeld(werte, "kassapreis", soll);
+    assert.equal(r.ok, false);
+    assert.equal(r.problem, "skonto");
+    assert.ok(r.hinweis.includes("Skonto"));
+    assert.ok(r.hinweis.includes("richtig"));
+  });
+
+  it("verlangt zuerst den rabattierten Preis, bevor der Zielpreis rechnet", () => {
+    const werte = { listeneinkaufspreis: 1440, rabatt: 144, fakturenspesen: 54 };
+    const r = pruefeGleichFeld(werte, "zielpreis", soll);
+    assert.equal(r.ok, false);
+    assert.equal(r.problem, "rabattierter_preis");
+    assert.ok(r.hinweis.includes("rabattierten Preis"));
+  });
+
+  it("speichert das Ergebnis so, dass Kette prüfen es anerkennt", () => {
+    const werte = { ...voll };
+    werte.zielpreis = "";
+    const r = pruefeGleichFeld(werte, "zielpreis", soll);
+    werte.zielpreis = fromCents(r.ergebnis);
+    const test = pruefeBezug(leererStand(), "weizenmehl", werte);
+    assert.equal(test.fertig, true);
+    assert.ok(test.ok.includes("zielpreis"));
+  });
+
+  it("bleibt nach dem Eintrag in localStorage-Stand prüfbar", () => {
+    const werte = { ...voll, einstandspreis: "" };
+    const r = pruefeGleichFeld(werte, "einstandspreis", soll);
+    werte.einstandspreis = fromCents(r.ergebnis);
+    const done = bezugAbschliessen(leererStand(), "weizenmehl", werte);
+    assert.equal(done.test.fertig, true);
+    assert.equal(done.stand.bezug.weizenmehl.werte.einstandspreis, 1353);
+  });
+
+  it("legt die Aufleuchtschritte vom Betrag über das Rechenzeichen zum zweiten Betrag", () => {
+    const s = gleichSchritte("zielpreis");
+    assert.equal(s[0].art, "feld");
+    assert.equal(s[0].id, "rabattierter_preis");
+    assert.equal(s[1].art, "zeichen");
+    assert.equal(s[1].id, "fakturenspesen");
+    assert.equal(s[2].art, "feld");
+    assert.equal(s[2].id, "fakturenspesen");
+  });
+});
+
+describe("=-Rechnung in der Kostenspalte des BÜB", () => {
+  it("rechnet Aufwand minus und plus Abgrenzung", () => {
+    const z = FALL.kostenartenrechnung.bueb.find((r) => r.kostenart_id === "abschreibung")
+      || FALL.kostenartenrechnung.bueb[0];
+    const r = gleichBuebErgebnis(z);
+    assert.equal(r.ok, true);
+    assert.equal(fromCents(r.ergebnis), Number(z.kosten));
+  });
+
+  it("trifft bei jeder BÜB-Zeile den hinterlegten Kostenbetrag", () => {
+    for (const z of FALL.kostenartenrechnung.bueb) {
+      const r = gleichBuebErgebnis(z);
+      assert.equal(fromCents(r.ergebnis), Number(z.kosten), z.kostenart_id);
+    }
+  });
+});

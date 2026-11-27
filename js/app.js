@@ -14,6 +14,9 @@ import {
   loesungPreise, monatsErgebnis, traegerAbschliessen, produktKalkulation,
   sollKette,
 } from "./stand.js";
+import {
+  istGleichFeld, pruefeGleichFeld, sollKetteMaterial, gleichBuebErgebnis,
+} from "./gleich.js";
 
 const STELLEN_NAME = {
   energie: "Energie",
@@ -62,6 +65,7 @@ let ui = {
   aktivesFeld: null,
   zugHinweis: null,
   artenBeleg: "beleg-lohn",
+  reducedMotion: false,
 };
 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -131,10 +135,11 @@ function fluss() {
 }
 
 function render() {
+  brichGleichLauf();
   const root = document.getElementById("app");
   document.body.classList.toggle("lehrer", ui.ansicht === "lehrer");
   document.body.classList.toggle("beamer", !!stand.beamer);
-  document.body.classList.toggle("reduced", reduced);
+  document.body.classList.toggle("reduced", !!(reduced || ui.reducedMotion));
   if (ui.ansicht === "lehrer") {
     root.innerHTML = kopf(stand.station) + fluss() + renderLehrer() + fuss();
   } else {
@@ -214,8 +219,16 @@ function renderBezug() {
     const show = formatEingabe(val);
     const cls = test.ok.includes(k) ? "ok" : test.falsch.includes(k) ? "bad" : "";
     const haken = test.ok.includes(k) ? `<span class="haken" aria-hidden="true">✓</span>` : "";
+    const istGleich = istGleichFeld(k);
     const aktiv = ui.aktivesFeld === k ? " feld-aktiv" : "";
-    return `<tr class="${aktiv.trim()}"><td>${lab}</td><td class="r"><span class="feld-wrap"><input inputmode="decimal" class="${cls}" data-feld="${k}" value="${show}" aria-label="${lab}">${haken}</span></td></tr>`;
+    const klassen = [aktiv.trim(), istGleich ? "gleich-zeile" : ""].filter(Boolean).join(" ");
+    const labHtml = (lab.startsWith("=") || lab.startsWith("−") || lab.startsWith("+"))
+      ? `<span class="${lab.startsWith("=") ? "gleich-label" : "rechenzeichen"}">${lab}</span>`
+      : lab;
+    const ro = istGleich
+      ? `readonly inputmode="none" autocomplete="off" aria-keyshortcuts="Enter Space" aria-description="Tippe oder drücke Eingabe: Das Feld rechnet."`
+      : `inputmode="decimal"`;
+    return `<tr class="${klassen}" data-kette-zeile="${k}"><td>${labHtml}</td><td class="r"><span class="feld-wrap"><input ${ro} class="${cls}" data-feld="${k}" value="${show}" aria-label="${lab}">${haken}</span></td></tr>`;
   }).join("");
   const meldung = ui.meldung && String(ui.meldung.text || "").trim() ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
   const fertigAlle = FALL.materialien.every((x) => stand.bezug[x.id].fertig);
@@ -235,7 +248,7 @@ function renderBezug() {
   const belegeHtml = renderBelegStapel(pack.docs, { klappTitel, offen: true });
   return `<main class="inhalt">
     <h2 style="font-family:'Playfair Local',Georgia,serif;margin:8px 0 2px">Bezugskalkulation</h2>
-    <p class="muted bezug-intro">Goldene Beträge auf der Rechnung tippen oder in das aktive Feld ziehen. Eintippen geht auch. Endzeile: <strong>Einstandspreis</strong>.</p>
+    <p class="muted bezug-intro">Goldene Beträge auf der Rechnung tippen oder in das aktive Feld ziehen. Eintippen geht auch. Tippe auf ein =-Feld: Es rechnet für dich. Endzeile: <strong>Einstandspreis</strong>.</p>
     <div class="pills" style="margin:6px 0">${tabs}</div>
     <div class="bezug-layout">
       <div class="beleg-spalte">
@@ -285,13 +298,13 @@ function renderArten() {
     const cls = istOk ? "ok" : istFalsch ? "bad" : "";
     const haken = istOk ? `<span class="haken" aria-hidden="true">✓</span>` : "";
     const aktiv = ui.aktivesFeld === r.kostenart_id ? " feld-aktiv" : "";
-    return `<tr class="${aktiv.trim()}">
+    return `<tr class="${aktiv.trim()} gleich-zeile" data-bueb-zeile="${r.kostenart_id}">
       <td class="col-konto">${r.konto}</td>
-      <td>${r.bezeichnung}<span class="nur-handy muted"><br>− ${formatEur(r.abgrenzung_minus)} + ${formatEur(r.abgrenzung_plus)}</span></td>
-      <td class="r">${formatEur(r.aufwand)}</td>
-      <td class="r col-pm">${formatEur(r.abgrenzung_minus)}</td>
-      <td class="r col-pm">${formatEur(r.abgrenzung_plus)}</td>
-      <td class="r"><span class="feld-wrap"><input inputmode="decimal" class="${cls}" data-bueb="${r.kostenart_id}" value="${show}" aria-label="Kosten ${r.bezeichnung}">${haken}</span></td>
+      <td>${r.bezeichnung}<span class="nur-handy muted"><br><span data-gleich-zelle="minus">− ${formatEur(r.abgrenzung_minus)}</span> <span data-gleich-zelle="plus">+ ${formatEur(r.abgrenzung_plus)}</span></span></td>
+      <td class="r" data-gleich-zelle="aufwand">${formatEur(r.aufwand)}</td>
+      <td class="r col-pm" data-gleich-zelle="minus">${formatEur(r.abgrenzung_minus)}</td>
+      <td class="r col-pm" data-gleich-zelle="plus">${formatEur(r.abgrenzung_plus)}</td>
+      <td class="r"><span class="feld-wrap"><input readonly inputmode="none" autocomplete="off" class="${cls}" data-bueb="${r.kostenart_id}" data-gleich="bueb" value="${show}" aria-label="Kosten ${r.bezeichnung}" aria-keyshortcuts="Enter Space" aria-description="Tippe oder drücke Eingabe: Die Kostenspalte rechnet.">${haken}</span></td>
     </tr>`;
   }).join("");
   const meldung = ui.meldung && String(ui.meldung.text || "").trim() ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
@@ -336,7 +349,7 @@ function renderArten() {
       <div class="arbeitskopf">
         <div>
           <h3>Betriebsüberleitungsbogen – Kostenspalte</h3>
-          <p class="muted" style="font-size:12.5px;margin:0">Betrag vom Beleg in die Kostenspalte tippen oder ziehen. Kontrolle: Aufwand − Abgrenzung + Abgrenzung = Kosten. Ziel: ${formatEur(FALL.summen.selbstkosten, { withEuro: true })}.</p>
+          <p class="muted" style="font-size:12.5px;margin:0">Betrag vom Beleg in die Kostenspalte ziehen. Tippe auf die Kostenspalte: Sie rechnet Aufwand minus und plus Abgrenzung. Ziel: ${formatEur(FALL.summen.selbstkosten, { withEuro: true })}.</p>
         </div>
       </div>
       <div style="overflow:auto">
@@ -647,6 +660,195 @@ function formatEingabe(val) {
   return c == null ? String(val) : formatEur(fromCents(c));
 }
 
+
+function motionReduziert() {
+  return document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+let gleichLauf = null;
+
+function brichGleichLauf() {
+  if (!gleichLauf) return;
+  (gleichLauf.timers || []).forEach((t) => clearTimeout(t));
+  if (gleichLauf.raf) cancelAnimationFrame(gleichLauf.raf);
+  document.querySelectorAll(".gold-leuchten,.quelle-fehl").forEach((el) => {
+    el.classList.remove("gold-leuchten", "quelle-fehl");
+  });
+  gleichLauf = null;
+}
+
+function leuchte(el) {
+  if (!el) return;
+  el.classList.remove("gold-leuchten");
+  void el.offsetWidth;
+  el.classList.add("gold-leuchten");
+}
+
+function leuchteSchritt(schritt) {
+  if (schritt.art === "feld") {
+    const inp = document.querySelector(`[data-feld="${schritt.id}"]`);
+    if (inp) {
+      leuchte(inp);
+      const tr = inp.closest("tr");
+      if (tr) leuchte(tr);
+    }
+  } else if (schritt.art === "zeichen") {
+    const el = document.querySelector(`tr[data-kette-zeile="${schritt.id}"] .rechenzeichen`);
+    if (el) leuchte(el);
+  } else if (schritt.art === "zelle") {
+    schritt.row?.querySelectorAll(`[data-gleich-zelle="${schritt.id}"]`).forEach(leuchte);
+  }
+}
+
+function schreibeErgebnis(inp, centsWert, dann) {
+  const fertig = () => {
+    inp.value = formatEur(fromCents(centsWert));
+    if (dann) dann();
+  };
+  if (motionReduziert()) {
+    fertig();
+    return;
+  }
+  const dauer = 420;
+  const start = performance.now();
+  const tick = (t) => {
+    if (!gleichLauf) { fertig(); return; }
+    const p = Math.min(1, (t - start) / dauer);
+    const eased = 1 - (1 - p) * (1 - p);
+    inp.value = formatEur(fromCents(Math.round(centsWert * eased)));
+    if (p < 1) gleichLauf.raf = requestAnimationFrame(tick);
+    else fertig();
+  };
+  gleichLauf.raf = requestAnimationFrame(tick);
+}
+
+function setzeGleichHaken(inp, ok) {
+  if (!ok) return;
+  inp.classList.add("ok");
+  inp.classList.remove("bad");
+  const wrap = inp.parentElement;
+  if (wrap && !wrap.querySelector(".haken")) {
+    wrap.insertAdjacentHTML("beforeend", `<span class="haken an" aria-hidden="true">✓</span>`);
+  }
+}
+
+function nachGleichSpeichern(inp) {
+  if (inp.dataset.feld) {
+    merkeBezugFelder();
+    const test = pruefeBezug(stand, ui.materialId, sammelnBezug());
+    setzeGleichHaken(inp, test.ok.includes(inp.dataset.feld));
+  }
+  if (inp.dataset.bueb) {
+    stand.arten.buebKosten = sammelnBueb();
+    save();
+    const r = FALL.kostenartenrechnung.bueb.find((z) => z.kostenart_id === inp.dataset.bueb);
+    const got = parseBetrag(inp.value);
+    setzeGleichHaken(inp, !!(r && got != null && gleicheCents(got, cents(r.kosten))));
+  }
+}
+
+function starteGleichFuellen(inp, ergebnis, schritte) {
+  const fertig = () => {
+    schreibeErgebnis(inp, ergebnis, () => {
+      nachGleichSpeichern(inp);
+      document.querySelectorAll(".gold-leuchten").forEach((el) => el.classList.remove("gold-leuchten"));
+      gleichLauf = null;
+    });
+  };
+  gleichLauf = { timers: [], raf: 0 };
+  if (motionReduziert()) {
+    fertig();
+    return;
+  }
+  const schrittMs = 280;
+  schritte.forEach((s, i) => {
+    gleichLauf.timers.push(setTimeout(() => leuchteSchritt(s), i * schrittMs));
+  });
+  gleichLauf.timers.push(setTimeout(fertig, schritte.length * schrittMs + 40));
+}
+
+function starteGleichKette(feld) {
+  if (gleichLauf) return;
+  const werte = { ...(stand.bezug[ui.materialId]?.werte || {}), ...sammelnBezug() };
+  const r = pruefeGleichFeld(werte, feld, sollKetteMaterial(ui.materialId));
+  ui.aktivesFeld = feld;
+  markiereAktivesFeld();
+  if (!r.ok) {
+    hinten(r.hinweis, "info");
+    render();
+    requestAnimationFrame(() => {
+      const tr = document.querySelector(`tr[data-kette-zeile="${r.problem}"]`);
+      if (tr) {
+        tr.classList.add("quelle-fehl");
+        setTimeout(() => tr.classList.remove("quelle-fehl"), 900);
+      }
+    });
+    return;
+  }
+  const inp = document.querySelector(`input[data-feld="${feld}"]`);
+  if (!inp) return;
+  ui.meldung = null;
+  const alt = document.querySelector(".bezug-kette .meldung.info, .bezug-kette .meldung.bad");
+  if (alt) alt.remove();
+  starteGleichFuellen(inp, r.ergebnis, r.schritte);
+}
+
+function starteGleichBueb(kostenartId) {
+  if (gleichLauf) return;
+  const zeile = FALL.kostenartenrechnung.bueb.find((z) => z.kostenart_id === kostenartId);
+  const r = gleichBuebErgebnis(zeile);
+  ui.aktivesFeld = kostenartId;
+  markiereAktivesFeld();
+  if (!r.ok) return;
+  const inp = document.querySelector(`input[data-bueb="${kostenartId}"]`);
+  if (!inp) return;
+  const row = inp.closest("tr");
+  starteGleichFuellen(inp, r.ergebnis, r.schritte.map((s) => ({ ...s, row })));
+}
+
+function bindeGleichFelder() {
+  document.querySelectorAll("input[data-feld]").forEach((inp) => {
+    if (!istGleichFeld(inp.dataset.feld)) return;
+    inp.addEventListener("pointerdown", (ev) => {
+      if (ev.pointerType === "mouse" && ev.button !== 0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      inp.focus({ preventScroll: true });
+      starteGleichKette(inp.dataset.feld);
+    });
+    inp.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        starteGleichKette(inp.dataset.feld);
+      }
+    });
+  });
+  document.querySelectorAll("tr.gleich-zeile[data-kette-zeile]").forEach((tr) => {
+    tr.addEventListener("pointerdown", (ev) => {
+      if (ev.target.closest("input")) return;
+      const inp = tr.querySelector("input[data-feld]");
+      if (!inp) return;
+      ev.preventDefault();
+      starteGleichKette(inp.dataset.feld);
+    });
+  });
+  document.querySelectorAll("input[data-gleich='bueb']").forEach((inp) => {
+    inp.addEventListener("pointerdown", (ev) => {
+      if (ev.pointerType === "mouse" && ev.button !== 0) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      inp.focus({ preventScroll: true });
+      starteGleichBueb(inp.dataset.bueb);
+    });
+    inp.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        starteGleichBueb(inp.dataset.bueb);
+      }
+    });
+  });
+}
+
 function merkeBezugFelder() {
   const werte = sammelnBezug();
   if (!Object.keys(werte).length) return;
@@ -814,6 +1016,7 @@ function bind() {
       markiereAktivesFeld();
     });
   });
+  bindeGleichFelder();
   bindeZug({
     sucheFeld: sucheZugFeld,
     aktivesFeld: () => ui.aktivesFeld,
@@ -930,7 +1133,7 @@ function bind() {
 
   // Stellen
   document.querySelectorAll("[data-phase]").forEach((b) => b.onclick = () => { ui.stellenPhase = b.dataset.phase; ui.meldung = null; render(); });
-  document.querySelectorAll("[data-zeile]").forEach((b) => b.onclick = () => { ui.stellenZeile = b.dataset.zeile; ui.stellenPhase = "primaer"; render(); });
+  document.querySelectorAll("button[data-zeile]").forEach((b) => b.onclick = () => { ui.stellenZeile = b.dataset.zeile; ui.stellenPhase = "primaer"; render(); });
   const aktivZeile = document.querySelector(".liste-zeile.on");
   if (aktivZeile) aktivZeile.scrollIntoView({ block: "nearest" });
   document.querySelectorAll("[data-umlage]").forEach((b) => b.onclick = () => { ui.umlageId = b.dataset.umlage; render(); });
@@ -1103,7 +1306,8 @@ export function vorbereiten(opts = {}) {
   if (opts.reset !== false) stand = loeschen();
   stand.freiAlle = !!freiAlle || !!loesung;
   stand.beamer = !!beamer;
-  if (reducedMotion) document.body.classList.add("reduced");
+  ui.reducedMotion = !!reducedMotion;
+  if (reduced || ui.reducedMotion) document.body.classList.add("reduced");
   stand.stationFertig.start = true;
   if (loesung) {
     FALL.materialien.forEach((m) => { stand = bezugAbschliessen(stand, m.id, loesungBezug(m.id)).stand; });
@@ -1129,7 +1333,7 @@ export function vorbereiten(opts = {}) {
   return stand;
 }
 
-window.__kostenstrom = { vorbereiten, render, get stand() { return stand; }, FALL, loesungBezug, loesungArten, loesungStellen, loesungPreise, ART_SOLL, naechstesOffenesMaterial, bewerteZug, belegeBezug, belegeArten, pruefeBelegsummen, sperrGrund, hinweisStationOffen, offeneMaterialien };
+window.__kostenstrom = { vorbereiten, render, get stand() { return stand; }, FALL, loesungBezug, loesungArten, loesungStellen, loesungPreise, ART_SOLL, naechstesOffenesMaterial, bewerteZug, belegeBezug, belegeArten, pruefeBelegsummen, sperrGrund, hinweisStationOffen, offeneMaterialien, pruefeGleichFeld, istGleichFeld, sollKetteMaterial, starteGleichKette, starteGleichBueb, setReducedMotion: (an) => { ui.reducedMotion = !!an; document.body.classList.toggle('reduced', !!(reduced || ui.reducedMotion)); } };
 if (reduced) document.body.classList.add("reduced");
 if (!stand.station) stand.station = "start";
 render();

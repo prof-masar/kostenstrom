@@ -34,6 +34,87 @@ def alle_ausgefuellt(page, attr):
 
 
 
+
+GLEICH_FELDER = ("rabattierter_preis", "zielpreis", "kassapreis", "einstandspreis")
+
+
+def norm(s):
+    return (s or "").replace("\u202f", " ").replace("\xa0", " ").replace(" ", "")
+
+
+def setze_reduced(page, an=True):
+    page.evaluate("(an) => window.__kostenstrom.setReducedMotion(!!an)", an)
+
+
+def fuelle_kette(page, werte, reduced=True):
+    """Quellfelder eintippen, =-Felder per Tipp rechnen lassen."""
+    if reduced:
+        setze_reduced(page, True)
+    for k, v in werte.items():
+        if k in GLEICH_FELDER:
+            continue
+        page.locator(f"input[data-feld='{k}']").fill(fmt(v))
+    for k in GLEICH_FELDER:
+        page.locator(f"input[data-feld='{k}']").click()
+        page.wait_for_timeout(40 if reduced else 1500)
+    if reduced:
+        setze_reduced(page, False)
+
+
+def fuelle_bueb(page, reduced=True):
+    if reduced:
+        setze_reduced(page, True)
+    ids = page.evaluate("() => [...document.querySelectorAll('input[data-bueb]')].map((el) => el.dataset.bueb)")
+    for kid in ids:
+        page.locator(f"input[data-bueb='{kid}']").click()
+        page.wait_for_timeout(40 if reduced else 1500)
+    if reduced:
+        setze_reduced(page, False)
+
+
+def pruefe_gleich(page, label):
+    """=-Feld rechnet nur bei richtigen Quellen, speichert den Wert, ohne Tastaturattribut."""
+    page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', reset: true, materialId: 'weizenmehl', reducedMotion: true })")
+    page.wait_for_timeout(150)
+    ziel = page.locator("input[data-feld='zielpreis']")
+    assert ziel.get_attribute("readonly") is not None, f"{label}: Zielpreis nicht readonly"
+    assert (ziel.get_attribute("inputmode") or "") == "none", f"{label}: inputmode nicht none"
+    # Ohne Quellen: Hinweis, Feld bleibt leer
+    ziel.click()
+    page.wait_for_timeout(200)
+    assert ziel.input_value().strip() == "", f"{label}: Zielpreis füllte sich ohne Quellen"
+    text = " ".join(page.locator(".meldung").all_inner_texts())
+    assert "Zuerst" in text, f"{label}: kein Quellen-Hinweis: {text!r}"
+    assert page.locator("tr[data-kette-zeile='rabattierter_preis']").count() >= 1
+    # Quellen bis Fakturenspesen, rabattierter Preis zuerst rechnen
+    werte = page.evaluate("() => window.__kostenstrom.loesungBezug('weizenmehl')")
+    for k in ("listeneinkaufspreis", "rabatt", "fakturenspesen"):
+        page.locator(f"input[data-feld='{k}']").fill(fmt(werte[k]))
+    page.locator("input[data-feld='rabattierter_preis']").click()
+    page.wait_for_timeout(80)
+    assert "1296" in norm(page.locator("input[data-feld='rabattierter_preis']").input_value()), f"{label}: rabattierter Preis nicht gerechnet"
+    page.locator("input[data-feld='zielpreis']").click()
+    page.wait_for_timeout(80)
+    assert "1350" in norm(page.locator("input[data-feld='zielpreis']").input_value()), f"{label}: Zielpreis nicht gerechnet"
+    # Speicherung
+    gespeichert = page.evaluate("() => window.__kostenstrom.stand.bezug.weizenmehl.werte.zielpreis")
+    assert gespeichert not in (None, ""), f"{label}: Zielpreis nicht gespeichert"
+    # Enter füllt den Kassapreis
+    page.locator("input[data-feld='skonto']").fill(fmt(werte["skonto"]))
+    page.locator("input[data-feld='kassapreis']").focus()
+    page.locator("input[data-feld='kassapreis']").press("Enter")
+    page.wait_for_timeout(80)
+    assert "1323" in norm(page.locator("input[data-feld='kassapreis']").input_value()), f"{label}: Kassapreis per Enter nicht gerechnet"
+    # BÜB: eine Zeile per Tipp
+    page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'arten', reset: false, phase: 'bueb', reducedMotion: true, freiAlle: true })")
+    page.wait_for_timeout(150)
+    first = page.locator("input[data-bueb]").first
+    first.click()
+    page.wait_for_timeout(80)
+    assert first.input_value().strip() != "", f"{label}: BÜB-Kostenspalte blieb leer"
+    print(f"  {label}: =-Felder rechnen, speichern und bleiben ohne Tastatur")
+
+
 def pruefe_sperrhinweis(page, label):
     """Gesperrte Pillen und voreiliges Weiter zeigen nur den Hinweis der aktuellen Station."""
     page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', reset: true, materialId: 'weizenmehl' })")
@@ -109,8 +190,7 @@ def durchlauf(page, label, shots=False):
         if aktuell != mid:
             page.locator(f"[data-mat='{mid}']").click()
             page.wait_for_timeout(80)
-        for k, v in werte.items():
-            page.locator(f"input[data-feld='{k}']").fill(fmt(v))
+        fuelle_kette(page, werte, reduced=True)
         page.locator("#btnPruefeBezug").click()
         page.wait_for_timeout(1300 if shots and mid == "weizenmehl" else 400)
         # Darf nicht auf die nächste, leere Lieferung springen
@@ -150,8 +230,7 @@ def durchlauf(page, label, shots=False):
     page.locator("[data-arten-phase='bueb']").click()
     page.wait_for_timeout(80)
     bueb = page.evaluate("() => window.__kostenstrom.loesungArten().buebKosten")
-    for kid, v in bueb.items():
-        page.locator(f"input[data-bueb='{kid}']").fill(fmt(v))
+    fuelle_bueb(page, reduced=True)
     page.locator("#btnPruefeArten").click()
     page.wait_for_timeout(1300 if shots else 400)
     assert alle_ausgefuellt(page, "data-bueb"), f"{label} BÜB-Felder leer nach Prüfen"
@@ -244,8 +323,7 @@ def video_animation(browser):
     page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', reset: true, materialId: 'weizenmehl' })")
     page.wait_for_timeout(300)
     werte = page.evaluate("() => window.__kostenstrom.loesungBezug('weizenmehl')")
-    for k, v in werte.items():
-        page.locator(f"input[data-feld='{k}']").fill(fmt(v))
+    fuelle_kette(page, werte, reduced=True)
     page.wait_for_timeout(200)
     page.locator("#btnPruefeBezug").click()
     page.wait_for_timeout(1500)
@@ -277,6 +355,7 @@ def main():
                 page.wait_for_timeout(150)
                 try:
                     pruefe_sperrhinweis(page, "sperr-"+label)
+                    pruefe_gleich(page, "gleich-"+label)
                     pruefe_belege(page, "beleg-"+label)
                     durchlauf(page, label, shots=shots)
                 except Exception as e:
