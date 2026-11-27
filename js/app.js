@@ -9,6 +9,7 @@ import {
   laden, speichern, loeschen,
   istFreigegeben, sperrGrund, hinweisStationOffen, offeneMaterialien,
   bezugAbschliessen, loesungBezug, pruefeBezug, naechstesOffenesMaterial,
+  istBezugKurz, ketteZeilenFuer,
   artenAbschliessen, loesungArten, ART_SOLL,
   stellenAbschliessen, loesungStellen, pruefeStellen,
   loesungPreise, monatsErgebnis, traegerAbschliessen, produktKalkulation,
@@ -210,17 +211,19 @@ function renderBezug() {
   const tabs = FALL.materialien.map((x) =>
     `<button type="button" class="pill${x.id === m.id ? " on" : ""}${stand.bezug[x.id].fertig ? " done" : ""}" data-mat="${x.id}">${x.name}</button>`
   ).join("");
+  const zeilenDef = ketteZeilenFuer(m);
+  const kurz = istBezugKurz(m);
   const test = pruefeBezug(stand, m.id, werte);
-  if (!ui.aktivesFeld || !KETTE_ZEILEN.some(([k]) => k === ui.aktivesFeld)) {
-    const leer = KETTE_ZEILEN.find(([k]) => werte[k] == null || werte[k] === "");
-    ui.aktivesFeld = leer ? leer[0] : "listeneinkaufspreis";
+  if (!ui.aktivesFeld || !zeilenDef.some(([k]) => k === ui.aktivesFeld)) {
+    const leer = zeilenDef.find(([k]) => werte[k] == null || werte[k] === "");
+    ui.aktivesFeld = leer ? leer[0] : zeilenDef[0][0];
   }
-  const zeilen = KETTE_ZEILEN.map(([k, lab]) => {
+  const zeilen = zeilenDef.map(([k, lab]) => {
     const val = werte[k] ?? "";
     const show = formatEingabe(val);
     const cls = test.ok.includes(k) ? "ok" : test.falsch.includes(k) ? "bad" : "";
     const haken = test.ok.includes(k) ? `<span class="haken" aria-hidden="true">✓</span>` : "";
-    const istGleich = istGleichFeld(k);
+    const istGleich = !kurz && istGleichFeld(k);
     const aktiv = ui.aktivesFeld === k ? " feld-aktiv" : "";
     const klassen = [aktiv.trim(), istGleich ? "gleich-zeile" : ""].filter(Boolean).join(" ");
     const labHtml = (lab.startsWith("=") || lab.startsWith("−") || lab.startsWith("+"))
@@ -249,7 +252,9 @@ function renderBezug() {
   const belegeHtml = renderBelegStapel(pack.docs, { klappTitel, offen: true });
   return `<main class="inhalt">
     <h2 style="font-family:'Playfair Local',Georgia,serif;margin:8px 0 2px">Bezugskalkulation</h2>
-    <p class="muted bezug-intro">Goldene Beträge auf der Rechnung tippen oder in das aktive Feld ziehen. Eintippen geht auch. Rechne selbst oder tippe auf =. Endzeile: <strong>Einstandspreis</strong>.</p>
+    <p class="muted bezug-intro">${kurz
+      ? "Bei dieser Lieferung steht der Einstandspreis schon gold auf dem Beleg. Tippe ihn an oder zieh ihn in die Kette."
+      : "Goldene Beträge auf der Rechnung tippen oder in das aktive Feld ziehen. Eintippen geht auch. Rechne selbst oder tippe auf =. Endzeile: <strong>Einstandspreis</strong>."}</p>
     <div class="pills" style="margin:6px 0">${tabs}</div>
     <div class="bezug-layout">
       <div class="beleg-spalte">
@@ -259,7 +264,11 @@ function renderBezug() {
       <div class="card kette bezug-kette${ui.spieleOk ? " just-ok" : ""}">
         ${stempel}
         <h3>${m.name}${m.menge && m.einheit !== "Lieferung" ? `, ${formatEur(m.menge, { minDecimals: 0, maxDecimals: 0 })} ${m.einheit}` : ""}</h3>
-        <p class="muted" style="font-size:12.5px;margin:0 0 4px">Aktives Feld ist gold unterlegt. USt nicht in die Kette. Rabatt und Skonto vom Hundert. Fakturenspesen vor dem Skonto, eigene Bezugsspesen nach dem Kassapreis.</p>
+        <p class="muted" style="font-size:12.5px;margin:0 0 4px">${kurz
+      ? "Nur der Einstandspreis fehlt noch. USt bleibt draußen."
+      : (m.lieferbedingung === "frei Haus"
+        ? "Mengenrabatt, Zustellung frei Haus, kein Skonto. Fehlende Posten trägst du mit 0 ein. USt nicht in die Kette."
+        : "Aktives Feld ist gold unterlegt. USt nicht in die Kette. Rabatt und Skonto vom Hundert. Fakturenspesen vor dem Skonto, eigene Bezugsspesen nach dem Kassapreis.")}</p>
         <table class="kette-tbl kette-kompakt"><thead><tr><th>Zeile</th><th class="r">€</th></tr></thead><tbody>${zeilen}</tbody></table>
         ${meldung}
         ${st.fertig ? `<div class="meldung ok">Einstandspreis ${formatEur(m.kette.einstandspreis, { withEuro: true })}${formatEinstandJe(m) ? `<br>${formatEinstandJe(m)}` : ""}</div>` : ""}

@@ -196,7 +196,8 @@
         "kaisersemmel": 902.0,
         "schwarzbrot": 301.0,
         "sachertorte": 150.0
-      }
+      },
+      "bezug_modus": "voll"
     },
     {
       "id": "roggenmehl",
@@ -228,7 +229,8 @@
         "kaisersemmel": 0,
         "schwarzbrot": 500,
         "sachertorte": 0
-      }
+      },
+      "bezug_modus": "einstand"
     },
     {
       "id": "butter",
@@ -236,31 +238,34 @@
       "farbe": "#E8C547",
       "menge": 200,
       "einheit": "kg",
-      "listenpreis_je": 6.0,
-      "listeneinkaufspreis": 1200.0,
-      "rabatt_prozent": 5,
-      "fakturenspesen": 60.0,
-      "fakturenspesen_text": "Kühlfracht auf der Lieferantenrechnung",
-      "skonto_prozent": 3,
-      "eigene_bezugsspesen": 36.0,
-      "eigene_bezugsspesen_text": "eigener Kühltransport ab Lager des Spediteurs",
+      "listenpreis_je": 6.25,
+      "listeneinkaufspreis": 1250.0,
+      "rabatt_prozent": 4,
+      "fakturenspesen": 0.0,
+      "fakturenspesen_text": "keine, Zustellung frei Haus",
+      "skonto_prozent": 0,
+      "eigene_bezugsspesen": 0.0,
+      "eigene_bezugsspesen_text": "keine",
       "einstand_je": 6.0,
       "kette": {
-        "listeneinkaufspreis": 1200.0,
-        "rabatt": 60.0,
-        "rabattierter_preis": 1140.0,
-        "fakturenspesen": 60.0,
+        "listeneinkaufspreis": 1250.0,
+        "rabatt": 50.0,
+        "rabattierter_preis": 1200.0,
+        "fakturenspesen": 0.0,
         "zielpreis": 1200.0,
-        "skonto": 36.0,
-        "kassapreis": 1164.0,
-        "eigene_bezugsspesen": 36.0,
+        "skonto": 0.0,
+        "kassapreis": 1200.0,
+        "eigene_bezugsspesen": 0.0,
         "einstandspreis": 1200.0
       },
       "verbrauch": {
         "kaisersemmel": 0,
         "schwarzbrot": 0,
         "sachertorte": 200
-      }
+      },
+      "bezug_modus": "voll",
+      "rabatt_text": "Mengenrabatt",
+      "lieferbedingung": "frei Haus"
     },
     {
       "id": "uebrige_rohstoffe",
@@ -293,7 +298,8 @@
         "kaisersemmel": 98.0,
         "schwarzbrot": 49.0,
         "sachertorte": 850.0
-      }
+      },
+      "bezug_modus": "einstand"
     }
   ],
   "produkte": [
@@ -788,7 +794,7 @@
   "ui_texte": {
     "anrede": "du",
     "start": "Du übernimmst im November die Kostenrechnung der Bäckerei Sonnberg. Vom Mehl auf der Rechnung bis zum Gewinn oder Verlust am Monatsende bleibt jeder Euro sichtbar und behält seine Farbe.",
-    "bezug": "Was kostet uns das Mehl wirklich, wenn es in der Backstube steht? Zieh Rabatt und Skonto ab, rechne die Spesen an der richtigen Stelle dazu. Am Ende steht der Einstandspreis.",
+    "bezug": "Zwei Lieferungen rechnest du ganz durch: Weizenmehl und Butter. Bei Roggenmehl und den übrigen Rohstoffen steht der Einstandspreis schon auf dem Beleg. Am Ende steht der Einstandspreis, und das Fertigungsmaterial bleibt 4 000 Euro.",
     "arten": "Welche Beträge sind Kosten? Ordne die Zeilen zu. Spenden gehören nicht in die Kostenrechnung. Der Unternehmerlohn schon, auch wenn er in der Buchhaltung nicht steht.",
     "stellen": "Wo entstehen die Kosten? Schieb die Anteile so, dass sie zusammen 100 Prozent ergeben. Die Hilfsstellen Energie und Fuhrpark verteilst du danach auf Lager, Backstube, Verwaltung und Verkauf.",
     "traeger": "Jedes Gebäck trägt seine Kosten. Rechne die Zuschläge bis zu den Selbstkosten. Tippe dann einen Nettoverkaufspreis ein: Grün heißt Gewinn, rot heißt Verlust. 10 % USt kommen oben drauf und ergeben den Bruttoverkaufspreis.",

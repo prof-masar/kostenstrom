@@ -106,3 +106,48 @@ describe("USt ist nicht in die Kette ziehbar", () => {
     assert.match(r.hinweis, /Zielpreis/);
   });
 });
+
+describe("Verkürzte Bezugskalkulation", () => {
+  it("rechnet Butter mit Mengenrabatt, frei Haus und ohne Skonto auf 1 200,00 € Einstand", () => {
+    const m = FALL.materialien.find((x) => x.id === "butter");
+    assert.equal(m.rabatt_text, "Mengenrabatt");
+    assert.equal(m.lieferbedingung, "frei Haus");
+    assert.equal(m.skonto_prozent, 0);
+    assert.equal(cents(m.kette.einstandspreis), 120000);
+    const { docs } = belegeBezug("butter");
+    assert.equal(docs.length, 1);
+    const lief = docs[0];
+    assert.equal(lief.stil, "sennerei");
+    assert.match(lief.rabatt.label, /Mengenrabatt/);
+    assert.equal(cents(lief.rabatt.betrag), 5000);
+    assert.equal(lief.fracht, null);
+    assert.equal(lief.zahlung.skontoProzent, 0);
+    assert.match(lief.zahlung.text, /frei Haus/);
+    assert.equal(docs.find((d) => d.typ === "speditionsrechnung"), undefined);
+  });
+
+  it("zeigt bei Roggenmehl und übrigen Rohstoffen den fertigen Einstand gold und ziehbar", () => {
+    for (const id of ["roggenmehl", "uebrige_rohstoffe"]) {
+      const m = FALL.materialien.find((x) => x.id === id);
+      assert.equal(m.bezug_modus, "einstand");
+      const { docs } = belegeBezug(id);
+      assert.equal(docs.length, 1);
+      const marke = docs[0].marks.find((x) => x.feld === "einstandspreis");
+      assert.ok(marke, id + " ohne Einstands-Marke");
+      assert.equal(cents(marke.wert), cents(m.kette.einstandspreis));
+      const r = bewerteZug(marke, "einstandspreis");
+      assert.equal(r.ok, true);
+      assert.equal(docs[0].marks.some((x) => x.feld === "listeneinkaufspreis"), false);
+    }
+  });
+
+  it("gibt jeder Lieferung einen eigenen Belegstil", () => {
+    const stile = FALL.materialien.map((m) => belegeBezug(m.id).docs[0].stil);
+    assert.deepEqual(new Set(stile).size, 4, String(stile));
+  });
+
+  it("lässt die Summe der Fertigungsmaterialien bei 4 000,00 €", () => {
+    const sum = FALL.materialien.reduce((s, m) => s + cents(m.kette.einstandspreis), 0);
+    assert.equal(sum, 400000);
+  });
+});

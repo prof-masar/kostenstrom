@@ -158,6 +158,9 @@ export function renderRechnung(doc, opts = {}) {
       <p class="rg-fuss">Von der Bäckerei selbst beauftragt. Muster für den Unterricht. Alle Namen sind erfunden.</p>
     </article>`;
   }
+  if (doc.typ === "lieferantenrechnung") {
+    return renderLieferantenRechnung(doc);
+  }
   return `<article class="rechnung${kompakt}${intern}" data-beleg-doc="${esc(doc.id)}">
     <header class="rg-kopf rg-kopf-3">
       ${kopfFirma(doc.lieferant, "Lieferant")}
@@ -174,6 +177,126 @@ export function renderRechnung(doc, opts = {}) {
     ${zahlungBlock(doc)}
     ${iban}
     <p class="rg-fuss">Muster für den Unterricht. Alle Namen sind erfunden.</p>
+  </article>`;
+}
+
+function einstandKasten(doc) {
+  const marke = markePassend(doc.marks, (x) => x.feld === "einstandspreis");
+  if (!marke) return "";
+  return `<div class="rg-einstand">
+    <span class="rg-einstand-k">Einstandspreis ohne USt, für die Kostenrechnung</span>
+    ${zugKnopf(marke, euro(marke.wert), "zug-einstand")}
+  </div>`;
+}
+
+function empf(doc) {
+  const e = doc.empfaenger;
+  if (!e) return "";
+  return `<div class="rg-partei">
+    <div class="rg-rolle">Rechnungsempfänger</div>
+    <strong>${esc(e.name)}</strong><br>
+    ${esc(e.adresse)}<br>${esc(e.plzort)}
+    ${e.uid ? `<br>UID ${esc(e.uid)}` : ""}
+  </div>`;
+}
+
+function metaZeilen(doc) {
+  return `<div>Nr. ${esc(doc.nr || "")}</div>
+    <div>Datum ${esc(doc.datum || "")}</div>
+    ${doc.lieferdatum ? `<div>Lieferung ${esc(doc.lieferdatum)}</div>` : ""}`;
+}
+
+function rumpf(doc) {
+  const iban = doc.lieferant?.iban ? `<div class="rg-iban">IBAN ${esc(doc.lieferant.iban)}</div>` : "";
+  const badge = doc.lieferhinweis ? `<div class="rg-badge">${esc(doc.lieferhinweis)}</div>` : "";
+  return `${badge}
+    ${positionenTabelle(doc)}
+    ${summenBlock(doc)}
+    ${zahlungBlock(doc)}
+    ${iban}
+    ${einstandKasten(doc)}
+    <p class="rg-fuss">Muster für den Unterricht. Alle Namen sind erfunden.</p>`;
+}
+
+function renderLieferantenRechnung(doc) {
+  const stil = doc.stil || "muehle";
+  const L = doc.lieferant || {};
+  const uid = L.uid ? `UID ${esc(L.uid)}` : "";
+  let kopf = "";
+  if (stil === "muehle") {
+    kopf = `<header class="rg-kopf-stil">
+      <div class="rg-logo-muehle">
+        <svg class="rg-marke" viewBox="0 0 48 48" width="38" height="38" aria-hidden="true">
+          <circle cx="24" cy="24" r="22" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M24 8v16M24 24 12 32M24 24l12 8" stroke="currentColor" stroke-width="1.6" fill="none"/>
+          <path d="M10 38c6-8 22-8 28 0" fill="none" stroke="currentColor" stroke-width="1.4"/>
+        </svg>
+        <div>
+          <div class="rg-wort">Mühlenhof</div>
+          <div class="rg-wort2">Traisen e. U.</div>
+          <div class="rg-adr">${esc(L.adresse)} · ${esc(L.plzort)}<br>${uid}</div>
+        </div>
+      </div>
+      <div class="rg-meta">
+        <div class="rg-titel">Rechnung</div>
+        ${metaZeilen(doc)}
+      </div>
+    </header>
+    ${empf(doc)}`;
+  } else if (stil === "sennerei") {
+    kopf = `<header class="rg-band">
+      <div class="rg-logo-sennerei">
+        <svg class="rg-marke" viewBox="0 0 40 40" width="32" height="32" aria-hidden="true">
+          <ellipse cx="20" cy="22" rx="12" ry="10" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <path d="M14 16c2-8 10-8 12 0" fill="none" stroke="currentColor" stroke-width="1.8"/>
+        </svg>
+        <div class="rg-wort">Sennerei<br>Hochkogel</div>
+      </div>
+      <div class="rg-meta-light">
+        <div class="rg-titel">Rechnung</div>
+        ${metaZeilen(doc)}
+      </div>
+    </header>
+    <div class="rg-zwei">
+      ${empf(doc)}
+      <div class="rg-partei">
+        <div class="rg-rolle">Lieferant</div>
+        <strong>${esc(L.name)}</strong><br>
+        ${esc(L.adresse)}<br>${esc(L.plzort)}
+        ${uid ? `<br>${uid}` : ""}
+      </div>
+    </div>`;
+  } else if (stil === "korn") {
+    kopf = `<header class="rg-briefkopf">
+      <div class="rg-logo-korn">
+        <svg class="rg-marke" viewBox="0 0 48 48" width="34" height="34" aria-hidden="true">
+          <path d="M24 42V10M24 16c-8 2-12 8-12 14M24 16c8 2 12 8 12 14M24 24c-7 1-10 6-10 10M24 24c7 1 10 6 10 10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <div class="rg-wort">Kornkammer Pielach</div>
+      </div>
+      <div class="rg-ort">${esc(L.adresse)} · ${esc(L.plzort)} · ${uid}</div>
+    </header>
+    <div class="rg-zwei">
+      ${empf(doc)}
+      <div class="rg-meta">${metaZeilen(doc)}</div>
+    </div>`;
+  } else {
+    kopf = `<header class="rg-kopf-atelier">
+      <div class="rg-logo-atelier">
+        <div class="rg-wort">Quelltal</div>
+        <div class="rg-wort2">Backzutaten GmbH</div>
+        <div class="rg-adr">${esc(L.adresse)} · ${esc(L.plzort)}<br>${uid}</div>
+      </div>
+      <div class="rg-meta">
+        <div class="rg-titel">Rechnung</div>
+        ${metaZeilen(doc)}
+      </div>
+    </header>
+    ${empf(doc)}`;
+  }
+  return `<article class="rechnung stil-${esc(stil)}" data-beleg-doc="${esc(doc.id)}" data-stil="${esc(stil)}">
+    ${kopf}
+    ${rumpf(doc)}
   </article>`;
 }
 

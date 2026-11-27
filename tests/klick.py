@@ -51,11 +51,18 @@ def fuelle_kette(page, werte, reduced=True):
     if reduced:
         setze_reduced(page, True)
     for k, v in werte.items():
-        if k in GLEICH_FELDER:
+        inp = page.locator(f"input[data-feld='{k}']")
+        if inp.count() == 0:
             continue
-        page.locator(f"input[data-feld='{k}']").fill(fmt(v))
+        btn = page.locator(f"button[data-gleich-btn='{k}']")
+        if btn.count():
+            continue
+        inp.fill(fmt(v))
     for k in GLEICH_FELDER:
-        page.locator(f"button[data-gleich-btn='{k}']").click()
+        btn = page.locator(f"button[data-gleich-btn='{k}']")
+        if btn.count() == 0:
+            continue
+        btn.click()
         page.wait_for_timeout(40 if reduced else 1500)
     if reduced:
         setze_reduced(page, False)
@@ -182,6 +189,40 @@ def pruefe_belege(page, label):
     hint = page.locator(".zug-hinweis").inner_text()
     assert "nicht" in hint.lower() and ("ust" in hint.lower() or "umsatzsteuer" in hint.lower()), f"{label}: Hinweis unpassend: {hint}"
     print(f"  {label}: Belege ok, USt nicht ziehbar, Beträge fliegen ins aktive Feld")
+
+
+def pruefe_bezug_kurz(page, label):
+    """Zwei volle Ketten, zwei fertige Einstandspreise, vier verschiedene Rechnungsstile."""
+    # Butter: Mengenrabatt, frei Haus, keine Spedition
+    page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', reset: true, materialId: 'butter' })")
+    page.wait_for_timeout(200)
+    rec = page.locator(".rechnung")
+    assert rec.count() == 1, f"{label}: Butter soll nur eine Rechnung haben, gefunden {rec.count()}"
+    assert rec.first.get_attribute("data-stil") == "sennerei", f"{label}: Butter-Stil falsch"
+    txt = rec.inner_text()
+    assert "frei Haus" in txt, f"{label}: frei Haus fehlt auf der Butter-Rechnung"
+    assert "Mengenrabatt" in txt, f"{label}: Mengenrabatt fehlt"
+    assert "Skonto" not in txt, f"{label}: Butter sollte kein Skonto zeigen"
+    assert page.locator("input[data-feld]").count() >= 8, f"{label}: Butter-Kette zu kurz"
+    # Kurzlieferung: nur Einstand, gold auf dem Beleg
+    page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', reset: false, materialId: 'roggenmehl' })")
+    page.wait_for_timeout(150)
+    felder = page.evaluate("() => [...document.querySelectorAll('input[data-feld]')].map((el) => el.dataset.feld)")
+    assert felder == ["einstandspreis"], f"{label}: Roggenmehl sollte nur den Einstand zeigen: {felder}"
+    assert page.locator("[data-zug-feld='einstandspreis']").count() >= 1, f"{label}: goldener Einstand fehlt"
+    assert page.locator(".rechnung").first.get_attribute("data-stil") == "korn"
+    page.locator("[data-zug-feld='einstandspreis']").first.click()
+    page.wait_for_timeout(700)
+    val = norm(page.locator("input[data-feld='einstandspreis']").input_value())
+    assert "450,00" in val or "45000" in val.replace(",", ""), f"{label}: Einstand nicht übernommen: {val!r}"
+    # Vier verschiedene Stile
+    stile = []
+    for mid in ("weizenmehl", "roggenmehl", "butter", "uebrige_rohstoffe"):
+        page.evaluate("(id) => window.__kostenstrom.vorbereiten({ station: 'bezug', materialId: id })", mid)
+        page.wait_for_timeout(80)
+        stile.append(page.locator(".rechnung").first.get_attribute("data-stil"))
+    assert len(set(stile)) == 4, f"{label}: Rechnungsstile nicht eindeutig: {stile}"
+    print(f"  {label}: Kurzbezug und eigene Rechnungsstile ok")
 
 
 def durchlauf(page, label, shots=False):
@@ -370,6 +411,7 @@ def main():
                     pruefe_sperrhinweis(page, "sperr-"+label)
                     pruefe_gleich(page, "gleich-"+label)
                     pruefe_belege(page, "beleg-"+label)
+                    pruefe_bezug_kurz(page, "kurz-"+label)
                     durchlauf(page, label, shots=shots)
                 except Exception as e:
                     dest = SHOTS / f"FEHLER_{label}.png"

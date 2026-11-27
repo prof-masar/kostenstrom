@@ -28,6 +28,32 @@ const KETTE_FELDER = [
   "zielpreis", "skonto", "kassapreis", "eigene_bezugsspesen", "einstandspreis",
 ];
 
+export function istBezugKurz(material) {
+  return material?.bezug_modus === "einstand";
+}
+
+export function ketteZeilenFuer(material) {
+  if (istBezugKurz(material)) {
+    return [["einstandspreis", "Einstandspreis"]];
+  }
+  const rabattName = material?.rabatt_text || "Lieferantenrabatt";
+  return [
+    ["listeneinkaufspreis", "Listeneinkaufspreis"],
+    ["rabatt", `− ${rabattName}`],
+    ["rabattierter_preis", "= rabattierter Preis"],
+    ["fakturenspesen", "+ Fakturenspesen"],
+    ["zielpreis", "= Zielpreis (exkl. USt)"],
+    ["skonto", "− Skonto"],
+    ["kassapreis", "= Kassapreis"],
+    ["eigene_bezugsspesen", "+ eigene Bezugsspesen"],
+    ["einstandspreis", "= Einstandspreis"],
+  ];
+}
+
+export function ketteFelderVon(material) {
+  return ketteZeilenFuer(material).map(([k]) => k);
+}
+
 export const HAUPTSTELLEN = ["einkauf_lager", "backstube", "verwaltung", "verkauf"];
 export const HILFSSTELLEN = ["energie", "fuhrpark"];
 export const STELLEN_ALLE = [...HILFSSTELLEN, ...HAUPTSTELLEN];
@@ -173,7 +199,7 @@ export function naechstesOffenesMaterial(stand, nachId = null) {
 export function pruefeBezug(stand, materialId, werte) {
   const material = FALL.materialien.find((m) => m.id === materialId);
   const soll = sollKette(material);
-  return { ...pruefeKette(werte, soll, KETTE_FELDER), soll };
+  return { ...pruefeKette(werte, soll, ketteFelderVon(material)), soll };
 }
 
 export function bezugAbschliessen(stand, materialId, werte) {
@@ -441,7 +467,7 @@ export function loesungBezug(materialId) {
   const m = FALL.materialien.find((x) => x.id === materialId);
   const soll = sollKette(m);
   const werte = {};
-  for (const [k, v] of Object.entries(soll)) werte[k] = fromCents(v);
+  for (const k of ketteFelderVon(m)) werte[k] = fromCents(soll[k]);
   return werte;
 }
 

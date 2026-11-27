@@ -76,12 +76,12 @@ const LIEFERANTEN = {
     lieferdatum: "5. November 2026",
   },
   butter: {
-    name: "Almrahm Werkstätten e. U.",
-    adresse: "Quellfeld 11",
-    plzort: "3340 Waidhofen an der Ybbs",
-    uid: "ATU55917336",
-    iban: "AT44 3400 0008 2201 7736",
-    nr: "KG-26-1904",
+    name: "Sennerei Hochkogel e. U.",
+    adresse: "Hochkogelstraße 9",
+    plzort: "4645 Grünau im Almtal",
+    uid: "ATU61882340",
+    iban: "AT61 3400 0006 1882 3408",
+    nr: "SEN-2026-1107",
     datum: "7. November 2026",
     lieferdatum: "7. November 2026",
   },
@@ -95,6 +95,13 @@ const LIEFERANTEN = {
     datum: "4. November 2026",
     lieferdatum: "4. November 2026",
   },
+};
+
+const BELEG_STIL = {
+  weizenmehl: "muehle",
+  roggenmehl: "korn",
+  butter: "sennerei",
+  uebrige_rohstoffe: "atelier",
 };
 
 const SPEDITEUR = {
@@ -138,6 +145,18 @@ function skontoFrist(datum, tage = 10) {
   return map[datum] || { netto: "30 Tage", skonto: `${tage} Tage` };
 }
 
+function zahlungFuer(m, frist) {
+  if (!m.skonto_prozent) {
+    const frei = m.lieferbedingung === "frei Haus" ? " Zustellung frei Haus." : "";
+    return { text: `Zahlbar bis ${frist.netto} ohne Abzug.${frei}`, skontoProzent: 0, skontoBis: null };
+  }
+  return {
+    text: `Zahlbar bis ${frist.netto} ohne Abzug. Bei Zahlung bis ${frist.skonto} ${formatPct(m.skonto_prozent)} Skonto.`,
+    skontoProzent: m.skonto_prozent,
+    skontoBis: frist.skonto,
+  };
+}
+
 /** Lieferantenrechnung (und optional Speditionsrechnung) zu einer Lieferung. */
 export function belegeBezug(materialId) {
   const m = FALL.materialien.find((x) => x.id === materialId);
@@ -174,23 +193,26 @@ export function belegeBezug(materialId) {
     datum: L.datum,
     lieferdatum: L.lieferdatum,
     positionen,
-    rabatt: cents(rabatt) > 0 ? { prozent: m.rabatt_prozent, betrag: rabatt, label: `abzüglich ${formatPct(m.rabatt_prozent)} Rabatt` } : null,
+    rabatt: cents(rabatt) > 0 ? {
+      prozent: m.rabatt_prozent,
+      betrag: rabatt,
+      label: `abzüglich ${formatPct(m.rabatt_prozent)} ${m.rabatt_text || "Rabatt"}`,
+    } : null,
     nachRabatt,
     fracht: cents(fracht) > 0 ? { betrag: fracht, ustSatz: 20, label: frachtLabel } : null,
     netto,
     ustZeilen,
     ust,
     brutto,
-    zahlung: {
-      text: `Zahlbar bis ${frist.netto} ohne Abzug. Bei Zahlung bis ${frist.skonto} ${formatPct(m.skonto_prozent)} Skonto.`,
-      skontoProzent: m.skonto_prozent,
-      skontoBis: frist.skonto,
-    },
+    stil: BELEG_STIL[m.id] || "muehle",
+    bezugKurz: m.bezug_modus === "einstand",
+    lieferhinweis: m.lieferbedingung === "frei Haus" ? "Zustellung frei Haus" : "",
+    zahlung: zahlungFuer(m, frist),
     marks: buildBezugMarks(m, { listen, rabatt, nachRabatt, fracht, netto, brutto, ustZeilen }),
   };
 
   const docs = [lieferung];
-  if (cents(m.eigene_bezugsspesen) > 0) {
+  if (m.bezug_modus !== "einstand" && cents(m.eigene_bezugsspesen) > 0) {
     docs.push(spedRechnung(m));
   }
   return { material: m, docs };
@@ -229,23 +251,34 @@ function spedRechnung(m) {
 }
 
 function buildBezugMarks(m, z) {
-  const marks = [
-    { art: "betrag", feld: "listeneinkaufspreis", wert: z.listen, label: "Listeneinkaufspreis" },
-  ];
-  if (cents(z.rabatt) > 0) {
-    marks.push({ art: "betrag", feld: "rabatt", wert: z.rabatt, label: `Rabatt ${formatPct(m.rabatt_prozent)}` });
-    marks.push({ art: "betrag", feld: "rabattierter_preis", wert: z.nachRabatt, label: "nach Rabatt" });
+  const marks = [];
+  const kurz = m.bezug_modus === "einstand";
+  if (!kurz) {
+    marks.push({ art: "betrag", feld: "listeneinkaufspreis", wert: z.listen, label: "Listeneinkaufspreis" });
+    if (cents(z.rabatt) > 0) {
+      const name = m.rabatt_text || "Rabatt";
+      marks.push({ art: "betrag", feld: "rabatt", wert: z.rabatt, label: `${name} ${formatPct(m.rabatt_prozent)}` });
+      marks.push({ art: "betrag", feld: "rabattierter_preis", wert: z.nachRabatt, label: "nach Rabatt" });
+    }
+    if (cents(z.fracht) > 0) {
+      marks.push({ art: "betrag", feld: "fakturenspesen", wert: z.fracht, label: "Fakturenspesen" });
+    }
+    marks.push({ art: "betrag", feld: "zielpreis", wert: z.netto, label: "Rechnungsbetrag netto (Zielpreis)" });
   }
-  if (cents(z.fracht) > 0) {
-    marks.push({ art: "betrag", feld: "fakturenspesen", wert: z.fracht, label: "Fakturenspesen" });
-  }
-  marks.push({ art: "betrag", feld: "zielpreis", wert: z.netto, label: "Rechnungsbetrag netto (Zielpreis)" });
   for (const u of z.ustZeilen) {
     marks.push({ art: "ust", feld: null, wert: u.betrag, satz: u.satz, label: `USt ${formatPct(u.satz)}` });
   }
   marks.push({ art: "brutto", feld: null, wert: z.brutto, label: "Rechnungsbetrag brutto" });
-  if (m.skonto_prozent) {
+  if (!kurz && m.skonto_prozent) {
     marks.push({ art: "skonto-prozent", feld: null, wert: m.skonto_prozent, label: `Skonto ${formatPct(m.skonto_prozent)}` });
+  }
+  if (kurz) {
+    marks.push({
+      art: "betrag",
+      feld: "einstandspreis",
+      wert: m.kette.einstandspreis,
+      label: "Einstandspreis (ohne USt)",
+    });
   }
   return marks;
 }
@@ -563,7 +596,12 @@ export function pruefeBelegsummen() {
     const ustNeu = lief.ustZeilen.reduce((s, z) => s + ustCents(cents(z.basis), z.satz), 0);
     if (ustSumme !== ustNeu) fehler.push(`${m.id} USt-Zeilen intern ${ustSumme} ≠ ${ustNeu}`);
     eq(lief.brutto, fromCents(cents(lief.netto) + cents(lief.ust)), `${m.id} Brutto`);
-    if (cents(m.eigene_bezugsspesen) > 0) {
+    if (m.bezug_modus === "einstand") {
+      if (sped) fehler.push(`${m.id}: Kurzlieferung soll keine Speditionsrechnung zeigen`);
+      const einstM = (lief.marks || []).find((x) => x.feld === "einstandspreis");
+      if (!einstM) fehler.push(`${m.id}: Einstandspreis fehlt auf dem Beleg`);
+      else eq(einstM.wert, m.kette.einstandspreis, `${m.id} Einstand auf dem Beleg`);
+    } else if (cents(m.eigene_bezugsspesen) > 0) {
       if (!sped) fehler.push(`${m.id}: Speditionsrechnung fehlt`);
       else {
         eq(sped.netto, m.eigene_bezugsspesen, `${m.id} eigene Bezugsspesen`);

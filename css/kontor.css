@@ -585,3 +585,126 @@ tr.quelle-fehl td{animation:quellefehl .7s ease}
   .gold-leuchten,tr.gold-leuchten td,tr.quelle-fehl td{animation:none}
 }
 body.reduced .gold-leuchten,body.reduced tr.gold-leuchten td,body.reduced tr.quelle-fehl td{animation:none}
+
+/* Vier verschiedene Unterrichtsrechnungen */
+.rg-logo-muehle,.rg-logo-sennerei,.rg-logo-korn,.rg-logo-atelier{display:flex;gap:8px;align-items:flex-start}
+.rg-wort{line-height:1.05}
+.rg-wort2{font-size:11px;margin-top:1px}
+.rg-adr{font-size:10px;margin-top:3px;line-height:1.35}
+.rg-marke{flex:none;display:block}
+.rg-zwei{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 8px}
+.rg-badge{
+  display:inline-block;margin:0 0 6px;padding:2px 8px;border:1px solid currentColor;
+  font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+}
+.rg-einstand{
+  margin:8px 0 2px;padding:7px 8px;border-radius:8px;border:2px solid var(--gold);
+  background:#FBF3DC;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;
+}
+.rg-einstand-k{font-size:11px;font-weight:700;line-height:1.3}
+.zug-einstand{font-size:16px;padding:2px 8px;border-width:2px;border-radius:6px}
+.rechnung .rg-pos,.rechnung .rg-sum{width:100%;table-layout:fixed}
+.rechnung .rg-pos th:nth-child(2),
+.rechnung .rg-pos th:nth-child(3){width:4.1rem}
+.rechnung .rg-pos th:nth-child(4),
+.rechnung .rg-sum td.r{width:6.6rem}
+.rechnung .zug{padding:0 2px}
+
+.rechnung.stil-muehle{
+  font-family:"Garamond Local",Georgia,serif;background:#FFF8E8;border:1px solid #8A6A22;
+  color:#2A1F0C;padding:10px 12px 8px;
+}
+.rechnung.stil-muehle .rg-kopf-stil{
+  display:flex;justify-content:space-between;gap:12px;align-items:flex-start;
+  border-bottom:3px double #8A6A22;padding-bottom:8px;margin-bottom:8px;
+}
+.rechnung.stil-muehle .rg-wort{
+  font-family:"Playfair Local",Georgia,serif;font-size:22px;font-weight:700;color:#6E5316;
+  letter-spacing:.01em;
+}
+.rechnung.stil-muehle .rg-wort2{font-family:"Playfair Local",Georgia,serif;font-style:italic;font-size:13px;color:#6E5316}
+.rechnung.stil-muehle .rg-titel{font-family:"Playfair Local",Georgia,serif;color:#6E5316;font-size:20px}
+.rechnung.stil-muehle .rg-marke{color:#8A6A22}
+.rechnung.stil-muehle .rg-pos th{border-bottom-color:#8A6A22;color:#6E5316;font-family:"Garamond Local",Georgia,serif}
+.rechnung.stil-muehle .rg-sum tr:last-child td{border-top-color:#8A6A22}
+
+.rechnung.stil-sennerei{
+  font-family:"Sans Local",system-ui,sans-serif;background:#F4F8FA;border:1px solid #163A4A;
+  color:#12262E;padding:0 0 8px;border-radius:0;overflow:visible;
+}
+.rechnung.stil-sennerei .rg-band{overflow:hidden}
+.rechnung.stil-sennerei .rg-band{
+  display:flex;justify-content:space-between;gap:10px;align-items:center;
+  background:#163A4A;color:#F4F8FA;padding:10px 12px;
+}
+.rechnung.stil-sennerei .rg-logo-sennerei{color:#F4F8FA;align-items:center}
+.rechnung.stil-sennerei .rg-wort{
+  font-family:"Sans Local",system-ui,sans-serif;font-weight:700;font-size:15px;
+  letter-spacing:.14em;text-transform:uppercase;line-height:1.15;
+}
+.rechnung.stil-sennerei .rg-meta-light{text-align:right;font-size:11px;line-height:1.35;color:#E4EEF2}
+.rechnung.stil-sennerei .rg-titel{font-family:"Sans Local",system-ui,sans-serif;font-size:16px;letter-spacing:.12em;text-transform:uppercase;color:#F4F8FA;margin-bottom:2px}
+.rechnung.stil-sennerei .rg-zwei,.rechnung.stil-sennerei .rg-pos,
+.rechnung.stil-sennerei .rg-sum,.rechnung.stil-sennerei .rg-zahlung,
+.rechnung.stil-sennerei .rg-iban,.rechnung.stil-sennerei .rg-fuss,
+.rechnung.stil-sennerei .rg-badge,.rechnung.stil-sennerei .rg-einstand{margin-left:12px;margin-right:12px}
+.rechnung.stil-sennerei .rg-pos,
+.rechnung.stil-sennerei .rg-sum{width:calc(100% - 24px)}
+.rechnung.stil-sennerei .rg-zwei{margin-top:10px}
+.rechnung.stil-sennerei .rg-badge{color:#163A4A;border-color:#163A4A}
+.rechnung.stil-sennerei .rg-pos th{border-bottom-color:#163A4A;color:#163A4A;letter-spacing:.08em}
+.rechnung.stil-sennerei .rg-sum tr:last-child td{border-top-color:#163A4A}
+.rechnung.stil-sennerei .rg-partei{font-size:11px}
+
+.rechnung.stil-korn{
+  font-family:"Garamond Local",Georgia,serif;background:#F4E4C8;border:1px solid #5A3218;
+  color:#2C160A;padding:12px 14px 8px;text-align:center;
+}
+.rechnung.stil-korn .rg-briefkopf{border-bottom:1px solid #5A3218;padding-bottom:8px;margin-bottom:8px}
+.rechnung.stil-korn .rg-logo-korn{justify-content:center;align-items:center;color:#5A3218}
+.rechnung.stil-korn .rg-wort{
+  font-family:"Garamond Local",Georgia,serif;font-style:italic;font-weight:700;
+  font-size:24px;letter-spacing:.02em;color:#5A3218;
+}
+.rechnung.stil-korn .rg-ort{font-size:11px;margin-top:3px;color:#5A3218}
+.rechnung.stil-korn .rg-zwei{text-align:left}
+.rechnung.stil-korn .rg-pos,.rechnung.stil-korn .rg-sum,
+.rechnung.stil-korn .rg-zahlung,.rechnung.stil-korn .rg-iban,
+.rechnung.stil-korn .rg-fuss,.rechnung.stil-korn .rg-einstand{text-align:left}
+.rechnung.stil-korn .rg-pos th{border-bottom-color:#5A3218;color:#5A3218}
+.rechnung.stil-korn .rg-sum tr:last-child td{border-top-color:#5A3218}
+.rechnung.stil-korn .rg-einstand{background:#F8EDD8;border-color:#C9A24A}
+
+.rechnung.stil-atelier{
+  font-family:"Sans Local",system-ui,sans-serif;background:#F7FBF9;border:1px solid #1A4A3A;
+  border-left:8px solid #1A4A3A;color:#123028;padding:10px 12px 8px;border-radius:0;
+}
+.rechnung.stil-atelier .rg-logo-atelier{flex-direction:column;gap:0;max-width:16rem}
+.rechnung.stil-atelier .rg-kopf-atelier{
+  display:flex;justify-content:space-between;gap:12px;align-items:flex-start;
+  border-bottom:1px solid #1A4A3A;padding-bottom:8px;margin-bottom:8px;
+}
+.rechnung.stil-atelier .rg-wort{
+  font-family:"Sans Local",system-ui,sans-serif;font-weight:700;font-size:18px;
+  letter-spacing:.22em;text-transform:uppercase;color:#1A4A3A;
+}
+.rechnung.stil-atelier .rg-wort2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#1A4A3A}
+.rechnung.stil-atelier .rg-titel{font-family:"Sans Local",system-ui,sans-serif;font-size:18px;letter-spacing:.16em;text-transform:uppercase;color:#1A4A3A}
+.rechnung.stil-atelier .rg-pos th{border-bottom-color:#1A4A3A;color:#1A4A3A;letter-spacing:.08em}
+.rechnung.stil-atelier .rg-sum tr:last-child td{border-top-color:#1A4A3A}
+.rechnung.stil-atelier .rg-einstand{background:#E7F3EE;border-color:#C9A24A}
+
+@media (max-width:600px){
+  .bezug-layout .beleg-stapel{padding-bottom:76px}
+  .rechnung.stil-muehle .rg-kopf-stil,
+  .rechnung.stil-atelier .rg-kopf-atelier,
+  .rechnung.stil-sennerei .rg-band,
+  .rg-zwei{display:flex;flex-direction:column;text-align:left}
+  .rechnung.stil-sennerei .rg-meta-light,
+  .rechnung.stil-muehle .rg-meta,
+  .rechnung.stil-atelier .rg-meta{text-align:left}
+  .rechnung.stil-muehle .rg-wort{font-size:18px}
+  .rechnung.stil-korn .rg-wort{font-size:20px}
+  .rechnung.stil-atelier .rg-wort{font-size:16px;letter-spacing:.14em}
+  .zug-einstand{font-size:15px}
+}

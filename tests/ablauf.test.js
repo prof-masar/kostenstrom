@@ -71,6 +71,14 @@ describe("Bezug und typischer Fehler", () => {
     assert.equal(s.stationFertig.bezug, true);
     assert.ok(s.xp >= 100);
   });
+
+  it("nimmt bei einer Kurzlieferung nur den Einstandspreis ab", () => {
+    const r = bezugAbschliessen(leererStand(), "roggenmehl", { einstandspreis: 450 });
+    assert.equal(r.test.fertig, true);
+    const leer = bezugAbschliessen(leererStand(), "roggenmehl", {});
+    assert.equal(leer.test.fertig, false);
+    assert.ok(leer.test.fehlt.includes("einstandspreis"));
+  });
 });
 
 describe("Arten, Stellen, Träger", () => {
