@@ -84,7 +84,9 @@ export function formatEinstandJeZeile({ einstand, menge, einheit, einstandJe }) 
   const einst = Number(einstand);
   const glatt = Math.abs(Number(menge) * je - einst) < 0.005
     && Math.abs(je - Math.round(je * 100) / 100) < 1e-9;
-  if (glatt) return `Je ${einheit}: ${formatEur(je, { withEuro: true })}`;
-  return `Je ${einheit}: ${formatEur(einst, { withEuro: true })} ÷ ${formatEur(menge, { minDecimals: 0, maxDecimals: 0 })} ${einheit} = ${formatEur(je, { minDecimals: 4, maxDecimals: 4 })} €/${einheit}`;
+  const jeText = glatt
+    ? formatEur(je, { withEuro: true })
+    : `${formatEur(je, { minDecimals: 4, maxDecimals: 4 })} €`;
+  return `Je ${einheit}: ${formatEur(einst, { withEuro: true })} ÷ ${formatEur(menge, { minDecimals: 0, maxDecimals: 0 })} ${einheit} = ${jeText}`;
 }
 

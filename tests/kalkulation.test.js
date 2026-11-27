@@ -158,12 +158,9 @@ describe("Einstand je Einheit", () => {
       });
     };
     const weizen = zeile("weizenmehl");
-    assert.ok(weizen.includes("1\u202f353,00\u00a0€"));
-    assert.ok(weizen.includes("1\u202f800 kg"));
-    assert.ok(weizen.includes("= 0,7517 €/kg"));
-    assert.equal(weizen.includes("0,75 €/kg"), false);
-    assert.equal(zeile("roggenmehl"), "Je kg: 0,90\u00a0€");
-    assert.equal(zeile("butter"), "Je kg: 6,00\u00a0€");
+    assert.equal(weizen, "Je kg: 1\u202f353,00\u00a0€ ÷ 1\u202f800 kg = 0,7517\u00a0€");
+    assert.equal(zeile("roggenmehl"), "Je kg: 450,00\u00a0€ ÷ 500 kg = 0,90\u00a0€");
+    assert.equal(zeile("butter"), "Je kg: 1\u202f200,00\u00a0€ ÷ 200 kg = 6,00\u00a0€");
     assert.equal(zeile("uebrige_rohstoffe"), "");
   });
 });

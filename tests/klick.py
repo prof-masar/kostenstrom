@@ -212,8 +212,11 @@ def durchlauf(page, label, shots=False):
         if mid == "weizenmehl":
             txt = " ".join(page.locator(".meldung.ok").all_inner_texts())
             flat = txt.replace(" ", " ").replace(" ", " ")
-            assert "0,7517" in flat, f"{label}: Preis je kg fehlt oder falsch gerundet: {txt!r}"
-            assert "€/kg" in flat, f"{label}: Einheit €/kg fehlt: {txt!r}"
+            assert "1 353,00 € ÷ 1 800 kg = 0,7517 €" in flat, f"{label}: Rechenweg je kg fehlt oder falsch: {txt!r}"
+        if mid == "roggenmehl":
+            txt = " ".join(page.locator(".meldung.ok").all_inner_texts())
+            flat = txt.replace(" ", " ").replace(" ", " ")
+            assert "450,00 € ÷ 500 kg = 0,90 €" in flat, f"{label}: Rechenweg Roggenmehl fehlt: {txt!r}"
         if shots and mid == "weizenmehl":
             page.screenshot(path=str(SHOTS / "bezug_weizenmehl_1280.png"), full_page=False)
         # Weiter: nächste Lieferung oder nächste Station
