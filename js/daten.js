@@ -174,9 +174,9 @@ export const FALL = {
       "fakturenspesen": 54.0,
       "fakturenspesen_text": "Fracht auf der Lieferantenrechnung",
       "skonto_prozent": 2,
-      "eigene_bezugsspesen": 27.0,
+      "eigene_bezugsspesen": 30.0,
       "eigene_bezugsspesen_text": "Spedition, die die Bäckerei selbst beauftragt",
-      "einstand_je": 0.75,
+      "einstand_je": 0.7516666666666667,
       "kette": {
         "listeneinkaufspreis": 1440.0,
         "rabatt": 144.0,
@@ -185,13 +185,18 @@ export const FALL = {
         "zielpreis": 1350.0,
         "skonto": 27.0,
         "kassapreis": 1323.0,
-        "eigene_bezugsspesen": 27.0,
-        "einstandspreis": 1350.0
+        "eigene_bezugsspesen": 30.0,
+        "einstandspreis": 1353.0
       },
       "verbrauch": {
         "kaisersemmel": 1200,
         "schwarzbrot": 400,
         "sachertorte": 200
+      },
+      "verbrauch_euro": {
+        "kaisersemmel": 902.0,
+        "schwarzbrot": 301.0,
+        "sachertorte": 150.0
       }
     },
     {
@@ -271,9 +276,9 @@ export const FALL = {
       "fakturenspesen": 100.0,
       "fakturenspesen_text": "Verpackung auf der Lieferantenrechnung",
       "skonto_prozent": 2,
-      "eigene_bezugsspesen": 20.0,
+      "eigene_bezugsspesen": 17.0,
       "eigene_bezugsspesen_text": "Abholung durch einen beauftragten Dienst",
-      "einstand_je": 1000.0,
+      "einstand_je": 997.0,
       "kette": {
         "listeneinkaufspreis": 1000.0,
         "rabatt": 100.0,
@@ -282,12 +287,12 @@ export const FALL = {
         "zielpreis": 1000.0,
         "skonto": 20.0,
         "kassapreis": 980.0,
-        "eigene_bezugsspesen": 20.0,
-        "einstandspreis": 1000.0
+        "eigene_bezugsspesen": 17.0,
+        "einstandspreis": 997.0
       },
       "verbrauch_euro": {
-        "kaisersemmel": 100.0,
-        "schwarzbrot": 50.0,
+        "kaisersemmel": 98.0,
+        "schwarzbrot": 49.0,
         "sachertorte": 850.0
       }
     }
@@ -302,8 +307,8 @@ export const FALL = {
       "fertigungslohn": 1200.0,
       "material_detail": {
         "weizenmehl_kg": 1200,
-        "weizenmehl_euro": 900.0,
-        "uebrige_euro": 100.0
+        "weizenmehl_euro": 902.0,
+        "uebrige_euro": 98.0
       },
       "plan_nettoverkaufspreis": 0.3,
       "kalkulation": {
@@ -351,10 +356,10 @@ export const FALL = {
       "fertigungslohn": 960.0,
       "material_detail": {
         "weizenmehl_kg": 400,
-        "weizenmehl_euro": 300.0,
+        "weizenmehl_euro": 301.0,
         "roggenmehl_kg": 500,
         "roggenmehl_euro": 450.0,
-        "uebrige_euro": 50.0
+        "uebrige_euro": 49.0
       },
       "plan_nettoverkaufspreis": 3.9,
       "kalkulation": {

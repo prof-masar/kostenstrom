@@ -16,18 +16,20 @@ describe("Belegsummen entsprechen den Falldaten", () => {
     assert.deepEqual(fehler, [], fehler.join("\n"));
   });
 
-  it("hält den Weizenmehl-Einstand bei 1 350,00 € und den Rechnungsnetto gleich dem Zielpreis", () => {
+  it("hält den Weizenmehl-Einstand bei 1 353,00 € und den Rechnungsnetto gleich dem Zielpreis", () => {
     const m = FALL.materialien.find((x) => x.id === "weizenmehl");
     const { docs } = belegeBezug("weizenmehl");
     const lief = docs.find((d) => d.typ === "lieferantenrechnung");
     const sped = docs.find((d) => d.typ === "speditionsrechnung");
-    assert.equal(cents(m.kette.einstandspreis), 135000);
+    assert.equal(cents(m.kette.einstandspreis), 135300);
     assert.equal(cents(lief.netto), cents(m.kette.zielpreis));
     assert.equal(cents(lief.netto), 135000);
     assert.equal(cents(lief.rabatt.betrag), 14400);
     assert.equal(cents(lief.fracht.betrag), 5400);
     assert.ok(sped);
-    assert.equal(cents(sped.netto), 2700);
+    assert.equal(cents(sped.netto), 3000);
+    assert.equal(cents(sped.ust), 600);
+    assert.equal(cents(sped.brutto), 3600);
   });
 
   it("setzt 10 % USt auf Lebensmittel und 20 % auf Fracht bzw. Spedition", () => {

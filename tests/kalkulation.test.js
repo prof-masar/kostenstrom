@@ -34,13 +34,13 @@ describe("format", () => {
 
 describe("Bezugskalkulation", () => {
   it("rechnet Weizenmehl nach dem österreichischen Schema", () => {
-    const k = bezugskette({ lep: 1440, rabattProzent: 10, faktura: 54, skontoProzent: 2, eigene: 27 });
+    const k = bezugskette({ lep: 1440, rabattProzent: 10, faktura: 54, skontoProzent: 2, eigene: 30 });
     assert.equal(k.rabatt, 14400);
     assert.equal(k.rabattierter_preis, 129600);
     assert.equal(k.zielpreis, 135000);
     assert.equal(k.skonto, 2700);
     assert.equal(k.kassapreis, 132300);
-    assert.equal(k.einstandspreis, 135000);
+    assert.equal(k.einstandspreis, 135300);
   });
 
   it("trifft die hinterlegten Ketten aller vier Lieferungen", () => {

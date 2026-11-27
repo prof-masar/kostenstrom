@@ -355,7 +355,7 @@ export function belegeArten() {
       const einstand = m.kette.einstandspreis;
       const text = m.einheit === "Lieferung"
         ? `${m.name}, gesamte Lieferung`
-        : `${m.name}, ${formatEur(m.menge, { minDecimals: 0, maxDecimals: 0 })} ${m.einheit} zu ${formatEur(m.einstand_je, { withEuro: true })}`;
+        : `${m.name}, ${formatEur(m.menge, { minDecimals: 0, maxDecimals: 0 })} ${m.einheit}`;
       return { label: text, betrag: einstand, feld: "fertigungsmaterial" };
     }),
     marks: [{ art: "betrag", feld: "fertigungsmaterial", wert: row("fertigungsmaterial").kosten, label: "Verbrauch zum Einstandspreis" }],

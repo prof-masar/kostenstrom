@@ -248,7 +248,7 @@ function renderBezug() {
         <p class="muted" style="font-size:12.5px;margin:0 0 4px">Aktives Feld ist gold unterlegt. USt nicht in die Kette. Rabatt und Skonto vom Hundert. Fakturenspesen vor dem Skonto, eigene Bezugsspesen nach dem Kassapreis.</p>
         <table class="kette-tbl kette-kompakt"><thead><tr><th>Zeile</th><th class="r">€</th></tr></thead><tbody>${zeilen}</tbody></table>
         ${meldung}
-        ${st.fertig ? `<div class="meldung ok">Einstandspreis ${formatEur(m.kette.einstandspreis, { withEuro: true })}${m.einstand_je != null && m.einheit !== "Lieferung" ? `<br>Je ${m.einheit}: ${formatEur(m.einstand_je, { withEuro: true })}` : ""}</div>` : ""}
+        ${st.fertig ? `<div class="meldung ok">Einstandspreis ${formatEur(m.kette.einstandspreis, { withEuro: true })}${formatEinstandJe(m) ? `<br>${formatEinstandJe(m)}` : ""}</div>` : ""}
         ${fertigAlle ? `<div class="meldung ok">Alle Lieferungen sitzen. Fertigungsmaterial insgesamt ${formatEur(FALL.summen.fertigungsmaterial, { withEuro: true })}.</div>` : ""}
       </div>
       ${aktion}
@@ -622,7 +622,7 @@ function renderLehrer() {
       </div>
       <div class="card">
         <h3>Planwerte, zum Nachschlagen</h3>
-        <p>Selbstkosten: Semmel ${formatEur(0.2)} · Brot ${formatEur(3.12)} · Torte ${formatEur(31.2)} je Stück.</p>
+        <p>Selbstkosten: ${FALL.produkte.map((p)=>`${p.name.replace("Kaisersemmel","Semmel").replace("Schwarzbrot","Brot").replace("Sachertorte","Torte")} ${formatEur(p.kalkulation.selbstkosten_je_stueck)}`).join(" · ")} je Stück.</p>
         <p>Plan-NVP: ${FALL.produkte.map((p)=>`${p.name} ${formatEur(p.plan_nettoverkaufspreis)} (brutto ${formatEur(p.plan_bruttoverkaufspreis)})`).join(" · ")}.</p>
         <p>Betriebsergebnis zum Plan: ${formatEur(FALL.summen.plan_betriebsergebnis, { withEuro: true })}.</p>
       </div>
@@ -631,6 +631,14 @@ function renderLehrer() {
 }
 
 
+
+function formatEinstandJe(m) {
+  if (m.einstand_je == null || m.einheit === "Lieferung") return "";
+  const glatt = Math.abs(Number(m.menge) * Number(m.einstand_je) - Number(m.kette.einstandspreis)) < 0.005
+    && Math.abs(Number(m.einstand_je) - Math.round(Number(m.einstand_je) * 100) / 100) < 1e-9;
+  if (glatt) return `Je ${m.einheit}: ${formatEur(m.einstand_je, { withEuro: true })}`;
+  return `Je ${m.einheit}: ${formatEur(m.kette.einstandspreis)} ÷ ${formatEur(m.menge, { minDecimals: 0, maxDecimals: 0 })} ${m.einheit}`;
+}
 
 function formatEingabe(val) {
   if (val === "" || val == null) return "";
