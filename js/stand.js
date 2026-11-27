@@ -36,18 +36,30 @@ export function ketteZeilenFuer(material) {
   if (istBezugKurz(material)) {
     return [["einstandspreis", "Einstandspreis"]];
   }
+  const k = material?.kette || {};
   const rabattName = material?.rabatt_text || "Lieferantenrabatt";
-  return [
-    ["listeneinkaufspreis", "Listeneinkaufspreis"],
-    ["rabatt", `− ${rabattName}`],
-    ["rabattierter_preis", "= rabattierter Preis"],
-    ["fakturenspesen", "+ Fakturenspesen"],
-    ["zielpreis", "= Zielpreis (exkl. USt)"],
-    ["skonto", "− Skonto"],
-    ["kassapreis", "= Kassapreis"],
-    ["eigene_bezugsspesen", "+ eigene Bezugsspesen"],
-    ["einstandspreis", "= Einstandspreis"],
-  ];
+  const zeilen = [["listeneinkaufspreis", "Listeneinkaufspreis"]];
+  const weiterePosten = cents(k.fakturenspesen) > 0 || cents(k.skonto) > 0 || cents(k.eigene_bezugsspesen) > 0;
+  if (cents(k.rabatt) > 0) {
+    zeilen.push(["rabatt", `− ${rabattName}`]);
+    if (weiterePosten) zeilen.push(["rabattierter_preis", "= rabattierter Preis"]);
+  }
+  if (cents(k.fakturenspesen) > 0) {
+    zeilen.push(["fakturenspesen", "+ Fakturenspesen"]);
+    zeilen.push(["zielpreis", "= Zielpreis (exkl. USt)"]);
+  }
+  if (cents(k.skonto) > 0) {
+    if (!zeilen.some(([id]) => id === "zielpreis")) {
+      zeilen.push(["zielpreis", "= Zielpreis (exkl. USt)"]);
+    }
+    zeilen.push(["skonto", "− Skonto"]);
+    zeilen.push(["kassapreis", "= Kassapreis"]);
+  }
+  if (cents(k.eigene_bezugsspesen) > 0) {
+    zeilen.push(["eigene_bezugsspesen", "+ eigene Bezugsspesen"]);
+  }
+  zeilen.push(["einstandspreis", "= Einstandspreis"]);
+  return zeilen;
 }
 
 export function ketteFelderVon(material) {

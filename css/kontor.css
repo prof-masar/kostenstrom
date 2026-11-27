@@ -483,6 +483,17 @@ tr.feld-aktiv input{border-color:var(--accent)}
 .bezug-kette .kette-kompakt{font-size:13.5px}
 .bezug-kette .kette-kompakt td{padding:1px 5px}
 .bezug-kette .kette-kompakt input{padding:3px 7px;font-size:14px;width:7.6rem}
+.bezug-kette .kette-tbl{
+  width:auto;max-width:100%;
+}
+.bezug-kette .kette-tbl th:first-child,
+.bezug-kette .kette-tbl td:first-child{
+  width:auto;max-width:max-content;white-space:nowrap;padding-right:10px;
+}
+.bezug-kette .kette-tbl th:last-child,
+.bezug-kette .kette-tbl td:last-child{
+  width:auto;white-space:nowrap;
+}
 .bezug-intro{margin:2px 0 6px;font-size:13.5px}
 
 @media (max-width:900px){

@@ -203,7 +203,19 @@ def pruefe_bezug_kurz(page, label):
     assert "frei Haus" in txt, f"{label}: frei Haus fehlt auf der Butter-Rechnung"
     assert "Mengenrabatt" in txt, f"{label}: Mengenrabatt fehlt"
     assert "Skonto" not in txt, f"{label}: Butter sollte kein Skonto zeigen"
-    assert page.locator("input[data-feld]").count() >= 8, f"{label}: Butter-Kette zu kurz"
+    felder = page.evaluate("() => [...document.querySelectorAll('input[data-feld]')].map((el) => el.dataset.feld)")
+    assert felder == ["listeneinkaufspreis", "rabatt", "einstandspreis"], f"{label}: Butter-Kette falsch: {felder}"
+    assert page.locator("button[data-gleich-btn='einstandspreis']").count() == 1, f"{label}: =-Knopf am Butter-Einstand fehlt"
+    assert page.locator("input[data-feld='fakturenspesen']").count() == 0
+    assert page.locator("input[data-feld='rabattierter_preis']").count() == 0
+    werte = page.evaluate("() => window.__kostenstrom.loesungBezug('butter')")
+    page.locator("input[data-feld='listeneinkaufspreis']").fill(fmt(werte["listeneinkaufspreis"]))
+    page.locator("input[data-feld='rabatt']").fill(fmt(werte["rabatt"]))
+    setze_reduced(page, True)
+    page.locator("button[data-gleich-btn='einstandspreis']").click()
+    page.wait_for_timeout(80)
+    setze_reduced(page, False)
+    assert "1200" in norm(page.locator("input[data-feld='einstandspreis']").input_value()), f"{label}: Butter-Einstand nicht gerechnet"
     # Kurzlieferung: nur Einstand, gold auf dem Beleg
     page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', reset: false, materialId: 'roggenmehl' })")
     page.wait_for_timeout(150)
@@ -215,6 +227,19 @@ def pruefe_bezug_kurz(page, label):
     page.wait_for_timeout(700)
     val = norm(page.locator("input[data-feld='einstandspreis']").input_value())
     assert "450,00" in val or "45000" in val.replace(",", ""), f"{label}: Einstand nicht übernommen: {val!r}"
+    roggen = page.locator(".rechnung").inner_text()
+    assert "USt" in roggen or "Skonto" in roggen, f"{label}: Roggenmehl-Rechnung wirkt unvollständig"
+    # Übrige: Sammelübersicht nur mit Einstand, ohne USt/Rabatt/Skonto
+    page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', materialId: 'uebrige_rohstoffe' })")
+    page.wait_for_timeout(150)
+    txt = page.locator(".rechnung").inner_text()
+    assert "sammelübersicht" in txt.lower(), f"{label}: Sammelübersicht-Titel fehlt: {txt!r}"
+    assert "997,00" in txt.replace(" ", " ").replace(" ", " "), f"{label}: 997,00 fehlt: {txt!r}"
+    assert "Skonto" not in txt, f"{label}: Skonto auf der Sammelübersicht"
+    assert "USt 10" not in txt and "USt 20" not in txt and "Umsatzsteuer" not in txt, f"{label}: USt-Zeile auf der Sammelübersicht"
+    assert "Rabatt" not in txt, f"{label}: Rabatt auf der Sammelübersicht"
+    assert page.locator("[data-zug-feld='einstandspreis']").count() >= 1
+    assert page.locator(".rechnung").first.get_attribute("data-stil") == "atelier"
     # Vier verschiedene Stile
     stile = []
     for mid in ("weizenmehl", "roggenmehl", "butter", "uebrige_rohstoffe"):

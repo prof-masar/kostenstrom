@@ -9,6 +9,8 @@ import {
   pruefeBelegsummen,
   ustCents,
 } from "../js/belege.js";
+import { ketteZeilenFuer } from "../js/stand.js";
+import { gleichKetteFuer, pruefeGleichFeld, sollKetteMaterial } from "../js/gleich.js";
 
 describe("Belegsummen entsprechen den Falldaten", () => {
   it("liefert keine Abweichung zu Kette, BÜB und USt-Rechnung", () => {
@@ -46,11 +48,18 @@ describe("Belegsummen entsprechen den Falldaten", () => {
     assert.equal(sped.ustZeilen[0].satz, 20);
   });
 
-  it("legt für übrige Rohstoffe Positionen aus, die genau den Listenpreis ergeben", () => {
+  it("legt für übrige Rohstoffe eine Sammelübersicht mit den Positionen und dem Einstand an", () => {
+    const m = FALL.materialien.find((x) => x.id === "uebrige_rohstoffe");
     const { docs } = belegeBezug("uebrige_rohstoffe");
-    const sum = docs[0].positionen.reduce((s, p) => s + cents(p.betrag), 0);
-    assert.equal(sum, cents(FALL.materialien.find((x) => x.id === "uebrige_rohstoffe").listeneinkaufspreis));
+    assert.equal(docs.length, 1);
+    assert.equal(docs[0].typ, "sammeluebersicht");
+    assert.equal(docs[0].stil, "atelier");
     assert.ok(docs[0].positionen.length >= 5);
+    assert.equal(docs[0].positionen.every((p) => p.betrag == null && p.ustSatz == null), true);
+    const marke = docs[0].marks.find((x) => x.feld === "einstandspreis");
+    assert.equal(cents(marke.wert), cents(m.kette.einstandspreis));
+    assert.equal(cents(marke.wert), 99700);
+    assert.equal((docs[0].marks || []).some((x) => x.art === "ust" || x.art === "brutto"), false);
   });
 
   it("stellt zu jeder BÜB-Zeile genau einen Beleg bereit, dessen markierte Beträge zu den Falldaten passen", () => {
@@ -74,6 +83,10 @@ describe("USt ist nicht in die Kette ziehbar", () => {
       const { docs } = belegeBezug(m.id);
       for (const d of docs) {
         const usten = (d.marks || []).filter((x) => x.art === "ust");
+        if (d.typ === "sammeluebersicht") {
+          assert.equal(usten.length, 0, m.id + " Sammelübersicht soll keine USt zeigen");
+          continue;
+        }
         assert.ok(usten.length, m.id + " " + d.typ + " ohne USt-Marke");
         for (const marke of usten) {
           const r = bewerteZug(marke, "zielpreis");
@@ -126,6 +139,25 @@ describe("Verkürzte Bezugskalkulation", () => {
     assert.equal(docs.find((d) => d.typ === "speditionsrechnung"), undefined);
   });
 
+  it("lässt bei Butter die Null-Zeilen weg und setzt den Einstand gleich dem rabattierten Preis", () => {
+    const m = FALL.materialien.find((x) => x.id === "butter");
+    assert.deepEqual(ketteZeilenFuer(m).map(([k]) => k), [
+      "listeneinkaufspreis", "rabatt", "einstandspreis",
+    ]);
+    const def = gleichKetteFuer(m);
+    assert.equal("zielpreis" in def, false);
+    assert.equal("rabattierter_preis" in def, false);
+    assert.deepEqual(def.einstandspreis.quellen, ["listeneinkaufspreis", "rabatt"]);
+    const r = pruefeGleichFeld(
+      { listeneinkaufspreis: 1250, rabatt: 50 },
+      "einstandspreis",
+      sollKetteMaterial("butter"),
+      m,
+    );
+    assert.equal(r.ok, true);
+    assert.equal(r.ergebnis, 120000);
+  });
+
   it("zeigt bei Roggenmehl und übrigen Rohstoffen den fertigen Einstand gold und ziehbar", () => {
     for (const id of ["roggenmehl", "uebrige_rohstoffe"]) {
       const m = FALL.materialien.find((x) => x.id === id);
@@ -138,6 +170,8 @@ describe("Verkürzte Bezugskalkulation", () => {
       const r = bewerteZug(marke, "einstandspreis");
       assert.equal(r.ok, true);
       assert.equal(docs[0].marks.some((x) => x.feld === "listeneinkaufspreis"), false);
+      if (id === "uebrige_rohstoffe") assert.equal(docs[0].typ, "sammeluebersicht");
+      if (id === "roggenmehl") assert.equal(docs[0].typ, "lieferantenrechnung");
     }
   });
 

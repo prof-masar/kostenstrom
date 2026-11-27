@@ -223,7 +223,7 @@ function renderBezug() {
     const show = formatEingabe(val);
     const cls = test.ok.includes(k) ? "ok" : test.falsch.includes(k) ? "bad" : "";
     const haken = test.ok.includes(k) ? `<span class="haken" aria-hidden="true">✓</span>` : "";
-    const istGleich = !kurz && istGleichFeld(k);
+    const istGleich = !!istGleichFeld(k, m);
     const aktiv = ui.aktivesFeld === k ? " feld-aktiv" : "";
     const klassen = [aktiv.trim(), istGleich ? "gleich-zeile" : ""].filter(Boolean).join(" ");
     const labHtml = (lab.startsWith("=") || lab.startsWith("−") || lab.startsWith("+"))
@@ -267,7 +267,7 @@ function renderBezug() {
         <p class="muted" style="font-size:12.5px;margin:0 0 4px">${kurz
       ? "Nur der Einstandspreis fehlt noch. USt bleibt draußen."
       : (m.lieferbedingung === "frei Haus"
-        ? "Mengenrabatt, Zustellung frei Haus, kein Skonto. Fehlende Posten trägst du mit 0 ein. USt nicht in die Kette."
+        ? "Mengenrabatt, Zustellung frei Haus, kein Skonto. USt nicht in die Kette."
         : "Aktives Feld ist gold unterlegt. USt nicht in die Kette. Rabatt und Skonto vom Hundert. Fakturenspesen vor dem Skonto, eigene Bezugsspesen nach dem Kassapreis.")}</p>
         <table class="kette-tbl kette-kompakt"><thead><tr><th>Zeile</th><th class="r">€</th></tr></thead><tbody>${zeilen}</tbody></table>
         ${meldung}
@@ -797,7 +797,9 @@ function starteGleichFuellen(inp, ergebnis, schritte, startCents) {
 function starteGleichKette(feld) {
   if (gleichLauf) return;
   const werte = { ...(stand.bezug[ui.materialId]?.werte || {}), ...sammelnBezug() };
-  const r = pruefeGleichFeld(werte, feld, sollKetteMaterial(ui.materialId));
+  const mat = FALL.materialien.find((x) => x.id === ui.materialId);
+  const r = pruefeGleichFeld(werte, feld, sollKetteMaterial(ui.materialId), mat);
+
   ui.aktivesFeld = feld;
   markiereAktivesFeld();
   if (!r.ok) {
@@ -849,7 +851,7 @@ function bindeGleichFelder() {
     });
   });
   document.querySelectorAll("input[data-feld]").forEach((inp) => {
-    if (!istGleichFeld(inp.dataset.feld)) return;
+    if (!istGleichFeld(inp.dataset.feld, FALL.materialien.find((x) => x.id === ui.materialId))) return;
     inp.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter") {
         ev.preventDefault();

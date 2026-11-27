@@ -157,10 +157,51 @@ function zahlungFuer(m, frist) {
   };
 }
 
+function sammelUebersicht(m) {
+  const L = LIEFERANTEN[m.id];
+  return {
+    id: `${m.id}-sammel`,
+    typ: "sammeluebersicht",
+    materialId: m.id,
+    titel: "Sammelübersicht",
+    lieferant: L,
+    empfaenger: EMPFAENGER,
+    nr: L.nr,
+    datum: L.datum,
+    lieferdatum: L.lieferdatum,
+    positionen: positionenFuer(m).map((p) => ({
+      bezeichnung: p.bezeichnung,
+      menge: p.menge,
+      einheit: p.einheit,
+    })),
+    rabatt: null,
+    nachRabatt: null,
+    fracht: null,
+    netto: null,
+    ustZeilen: [],
+    ust: 0,
+    brutto: null,
+    ohneUst: true,
+    stil: BELEG_STIL[m.id] || "atelier",
+    bezugKurz: true,
+    zahlung: { text: "", skontoProzent: 0 },
+    marks: [{
+      art: "betrag",
+      feld: "einstandspreis",
+      wert: m.kette.einstandspreis,
+      label: "Einstandspreis (ohne USt)",
+    }],
+    fuss: "Der Einstandspreis der gesamten Lieferung ist schon ermittelt. Du übernimmst ihn in die Kette.",
+  };
+}
+
 /** Lieferantenrechnung (und optional Speditionsrechnung) zu einer Lieferung. */
 export function belegeBezug(materialId) {
   const m = FALL.materialien.find((x) => x.id === materialId);
   if (!m) return null;
+  if (m.beleg_form === "sammel") {
+    return { material: m, docs: [sammelUebersicht(m)] };
+  }
   const L = LIEFERANTEN[m.id];
   const positionen = positionenFuer(m);
   const listen = summePos(positionen);
@@ -584,8 +625,20 @@ export function pruefeBelegsummen() {
 
   for (const m of FALL.materialien) {
     const pack = belegeBezug(m.id);
+    const sammel = pack.docs.find((d) => d.typ === "sammeluebersicht");
     const lief = pack.docs.find((d) => d.typ === "lieferantenrechnung");
     const sped = pack.docs.find((d) => d.typ === "speditionsrechnung");
+    if (sammel) {
+      if (sped) fehler.push(`${m.id}: Sammelübersicht soll keine Speditionsrechnung zeigen`);
+      const einstM = (sammel.marks || []).find((x) => x.feld === "einstandspreis");
+      if (!einstM) fehler.push(`${m.id}: Einstandspreis fehlt auf der Sammelübersicht`);
+      else eq(einstM.wert, m.kette.einstandspreis, `${m.id} Einstand auf der Sammelübersicht`);
+      if ((sammel.marks || []).some((x) => x.art === "ust" || x.art === "brutto")) {
+        fehler.push(`${m.id}: Sammelübersicht enthält USt oder Brutto`);
+      }
+      if (!(sammel.positionen || []).length) fehler.push(`${m.id}: Sammelübersicht ohne Positionen`);
+      continue;
+    }
     const listen = summePos(lief.positionen);
     eq(listen, m.listeneinkaufspreis, `${m.id} Listenpreis`);
     eq(lief.rabatt ? lief.rabatt.betrag : 0, m.kette.rabatt, `${m.id} Rabatt`);

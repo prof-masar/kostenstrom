@@ -41,7 +41,49 @@ export const GLEICH_KETTE = {
   },
 };
 
-export function istGleichFeld(name) {
+/** Quellen je Ergebnisfeld, abhängig von den sichtbaren Zeilen der Lieferung. */
+export function gleichKetteFuer(material) {
+  if (!material || material.bezug_modus === "einstand") return {};
+  const k = material.kette || {};
+  const weiterePosten = cents(k.fakturenspesen) > 0 || cents(k.skonto) > 0 || cents(k.eigene_bezugsspesen) > 0;
+  const def = {};
+  if (cents(k.rabatt) > 0 && weiterePosten) def.rabattierter_preis = GLEICH_KETTE.rabattierter_preis;
+  if (cents(k.fakturenspesen) > 0) def.zielpreis = GLEICH_KETTE.zielpreis;
+  if (cents(k.skonto) > 0) {
+    const von = cents(k.fakturenspesen) > 0 ? "zielpreis" : "rabattierter_preis";
+    def.kassapreis = { quellen: [von, "skonto"], zeichenFeld: "skonto", rechnen: (a, b) => a - b };
+  }
+  if (!weiterePosten && cents(k.rabatt) > 0) {
+    def.einstandspreis = {
+      quellen: ["listeneinkaufspreis", "rabatt"],
+      zeichenFeld: "rabatt",
+      rechnen: (a, b) => a - b,
+    };
+    return def;
+  }
+  let von = "listeneinkaufspreis";
+  if (cents(k.skonto) > 0) von = "kassapreis";
+  else if (cents(k.fakturenspesen) > 0) von = "zielpreis";
+  else if (cents(k.rabatt) > 0) von = "rabattierter_preis";
+  if (cents(k.eigene_bezugsspesen) > 0) {
+    def.einstandspreis = {
+      quellen: [von, "eigene_bezugsspesen"],
+      zeichenFeld: "eigene_bezugsspesen",
+      rechnen: (a, b) => a + b,
+    };
+  } else {
+    def.einstandspreis = { quellen: [von], rechnen: (a) => a };
+  }
+  return def;
+}
+
+function defFuer(feld, material) {
+  if (material) return gleichKetteFuer(material)[feld] || null;
+  return GLEICH_KETTE[feld] || null;
+}
+
+export function istGleichFeld(name, material) {
+  if (material) return !!defFuer(name, material);
   return GLEICH_FELDER.includes(name);
 }
 
@@ -64,9 +106,10 @@ export function sollKetteMaterial(materialId) {
   });
 }
 
-export function gleichSchritte(feld) {
-  const def = GLEICH_KETTE[feld];
+export function gleichSchritte(feld, material) {
+  const def = defFuer(feld, material);
   if (!def) return [];
+  if (def.quellen.length === 1) return [{ art: "feld", id: def.quellen[0] }];
   const [links, rechts] = def.quellen;
   return [
     { art: "feld", id: links },
@@ -85,8 +128,8 @@ export function hinweisQuelle(feld, fehlt) {
  * Prüft die Quellfelder gegen die Sollwerte und liefert das Ergebnis in Cents.
  * Das Feld füllt sich nur, wenn jede Quelle ausgefüllt und richtig ist.
  */
-export function pruefeGleichFeld(werte, feld, soll) {
-  const def = GLEICH_KETTE[feld];
+export function pruefeGleichFeld(werte, feld, soll, material) {
+  const def = defFuer(feld, material);
   if (!def || !soll) {
     return { ok: false, fehlt: [], falsch: [], hinweis: "Dieses Feld rechnet nicht selbst.", ergebnis: null, startCents: null, schritte: [], problem: null };
   }
@@ -106,13 +149,15 @@ export function pruefeGleichFeld(werte, feld, soll) {
       hinweis: hinweisQuelle(problem, fehlt.includes(problem)),
       ergebnis: null,
       startCents: null,
-      schritte: gleichSchritte(feld),
+      schritte: gleichSchritte(feld, material),
       problem,
     };
   }
   const startCents = wertCents(werte, def.quellen[0]);
-  const ergebnis = def.rechnen(startCents, wertCents(werte, def.quellen[1]));
-  return { ok: true, fehlt, falsch, hinweis: null, ergebnis, startCents, schritte: gleichSchritte(feld), problem: null };
+  const ergebnis = def.quellen.length === 1
+    ? def.rechnen(startCents)
+    : def.rechnen(startCents, wertCents(werte, def.quellen[1]));
+  return { ok: true, fehlt, falsch, hinweis: null, ergebnis, startCents, schritte: gleichSchritte(feld, material), problem: null };
 }
 
 /** Kostenspalte im BÜB: Aufwand − Abgrenzung + Abgrenzung. */

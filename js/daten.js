@@ -300,7 +300,8 @@ export const FALL = {
         "schwarzbrot": 49.0,
         "sachertorte": 850.0
       },
-      "bezug_modus": "einstand"
+      "bezug_modus": "einstand",
+      "beleg_form": "sammel"
     }
   ],
   "produkte": [

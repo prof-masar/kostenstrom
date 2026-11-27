@@ -158,7 +158,7 @@ export function renderRechnung(doc, opts = {}) {
       <p class="rg-fuss">Von der Bäckerei selbst beauftragt. Muster für den Unterricht. Alle Namen sind erfunden.</p>
     </article>`;
   }
-  if (doc.typ === "lieferantenrechnung") {
+  if (doc.typ === "lieferantenrechnung" || doc.typ === "sammeluebersicht") {
     return renderLieferantenRechnung(doc);
   }
   return `<article class="rechnung${kompakt}${intern}" data-beleg-doc="${esc(doc.id)}">
@@ -189,11 +189,23 @@ function einstandKasten(doc) {
   </div>`;
 }
 
+function mengenTabelle(doc) {
+  const rows = (doc.positionen || []).map((p) => {
+    const menge = `${formatEur(p.menge, { minDecimals: 0, maxDecimals: 2 })} ${esc(p.einheit)}`;
+    return `<tr><td>${esc(p.bezeichnung)}</td><td class="r">${menge}</td></tr>`;
+  }).join("");
+  return `<table class="rg-pos">
+    <thead><tr><th>Bezeichnung</th><th class="r">Menge</th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>`;
+}
+
 function empf(doc) {
   const e = doc.empfaenger;
   if (!e) return "";
+  const rolle = doc.typ === "sammeluebersicht" ? "Empfänger" : "Rechnungsempfänger";
   return `<div class="rg-partei">
-    <div class="rg-rolle">Rechnungsempfänger</div>
+    <div class="rg-rolle">${rolle}</div>
     <strong>${esc(e.name)}</strong><br>
     ${esc(e.adresse)}<br>${esc(e.plzort)}
     ${e.uid ? `<br>UID ${esc(e.uid)}` : ""}
@@ -207,6 +219,12 @@ function metaZeilen(doc) {
 }
 
 function rumpf(doc) {
+  if (doc.typ === "sammeluebersicht") {
+    return `${mengenTabelle(doc)}
+    ${einstandKasten(doc)}
+    ${doc.fuss ? `<p class="rg-zahlung">${esc(doc.fuss)}</p>` : ""}
+    <p class="rg-fuss">Muster für den Unterricht. Alle Namen sind erfunden.</p>`;
+  }
   const iban = doc.lieferant?.iban ? `<div class="rg-iban">IBAN ${esc(doc.lieferant.iban)}</div>` : "";
   const badge = doc.lieferhinweis ? `<div class="rg-badge">${esc(doc.lieferhinweis)}</div>` : "";
   return `${badge}
@@ -238,7 +256,7 @@ function renderLieferantenRechnung(doc) {
         </div>
       </div>
       <div class="rg-meta">
-        <div class="rg-titel">Rechnung</div>
+        <div class="rg-titel">${esc(doc.titel || "Rechnung")}</div>
         ${metaZeilen(doc)}
       </div>
     </header>
@@ -253,7 +271,7 @@ function renderLieferantenRechnung(doc) {
         <div class="rg-wort">Sennerei<br>Hochkogel</div>
       </div>
       <div class="rg-meta-light">
-        <div class="rg-titel">Rechnung</div>
+        <div class="rg-titel">${esc(doc.titel || "Rechnung")}</div>
         ${metaZeilen(doc)}
       </div>
     </header>
@@ -288,7 +306,7 @@ function renderLieferantenRechnung(doc) {
         <div class="rg-adr">${esc(L.adresse)} · ${esc(L.plzort)}<br>${uid}</div>
       </div>
       <div class="rg-meta">
-        <div class="rg-titel">Rechnung</div>
+        <div class="rg-titel">${esc(doc.titel || "Rechnung")}</div>
         ${metaZeilen(doc)}
       </div>
     </header>
