@@ -1,0 +1,31 @@
+Kostenstrom v1 – Bäckerei Sonnberg e. U.
+Lernapp Kostenrechnung (HLW, 3. Jahrgang). Entwurf, nicht veröffentlicht.
+
+Start
+  Im Ordner "app" ein Terminal öffnen und schreiben:
+
+    python3 -m http.server 8765
+
+  Dann im Browser http://127.0.0.1:8765 öffnen.
+  Ein Doppelklick auf index.html reicht in manchen Browsern nicht, weil die App
+  als Module gebaut ist.
+
+Bedienung
+  Die Stationen kommen der Reihe nach. Die Lehrkraft kann oben rechts
+  „Lehrkraft“ wählen und alle Stationen freischalten, den Beamer-Modus
+  einschalten oder die Lösung der aktuellen Station auf diesem Gerät zeigen.
+  Am Handy: Zeilen antippen statt ziehen. Der Weiter-Knopf sitzt über der
+  Browserleiste.
+
+Rechnung
+  Kaisersemmel: 19 500 Stück, Selbstkosten 0,20 € je Stück.
+  Planpreise (netto / brutto mit 10 % USt): Semmel 0,30 / 0,33,
+  Schwarzbrot 3,90 / 4,29, Sachertorte 39,00 / 42,90.
+  Betriebsergebnis zum Plan: 4 290,00 € (netto).
+  Deckungsbeitrag = Nettopreis − Fertigungsmaterial − Fertigungslohn.
+  Gemeinkosten gelten in v1 als fix.
+
+Technik
+  Kein Tracking, kein externes Schrift- oder Statistik-Skript.
+  Der Stand liegt nur in diesem Browser (localStorage "kostenstrom_v1").
+  Tests:  npm test   oder   node --test tests/*.test.js

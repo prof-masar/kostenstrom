@@ -1,0 +1,897 @@
+import { FALL } from "./daten.js";
+import { formatEur, formatPct, parseBetrag, fromCents, cents } from "./format.js";
+import { ustAufNvp, preisAmpel, UST_PROZENT, verteileProzent, prozenteSumme } from "./kalkulation.js";
+import {
+  STATIONEN, STATION_TITEL, HAUPTSTELLEN, STELLEN_ALLE, HILFSSTELLEN,
+  laden, speichern, loeschen,
+  istFreigegeben, sperrGrund,
+  bezugAbschliessen, loesungBezug,
+  artenAbschliessen, loesungArten, ART_SOLL,
+  stellenAbschliessen, loesungStellen, pruefeStellen,
+  loesungPreise, monatsErgebnis, traegerAbschliessen, produktKalkulation,
+  sollKette,
+} from "./stand.js";
+
+const STELLEN_NAME = {
+  energie: "Energie",
+  fuhrpark: "Fuhrpark",
+  einkauf_lager: "Einkauf / Lager",
+  backstube: "Backstube",
+  verwaltung: "Verwaltung",
+  verkauf: "Verkauf",
+};
+const STELLEN_FARBE = {
+  energie: "var(--energie)",
+  fuhrpark: "var(--fuhr)",
+  einkauf_lager: "var(--lager)",
+  backstube: "var(--back)",
+  verwaltung: "var(--verw)",
+  verkauf: "var(--verk)",
+};
+const KETTE_ZEILEN = [
+  ["listeneinkaufspreis", "Listeneinkaufspreis"],
+  ["rabatt", "− Lieferantenrabatt"],
+  ["rabattierter_preis", "= rabattierter Preis"],
+  ["fakturenspesen", "+ Fakturenspesen"],
+  ["zielpreis", "= Zielpreis (exkl. USt)"],
+  ["skonto", "− Skonto"],
+  ["kassapreis", "= Kassapreis"],
+  ["eigene_bezugsspesen", "+ eigene Bezugsspesen"],
+  ["einstandspreis", "= Einstandspreis"],
+];
+const ART_ZONEN = [
+  ["kosten", "Kosten, unverändert", "Der Betrag aus der Buchhaltung ist auch der Kostenbetrag."],
+  ["bueb", "Abgrenzung (BÜB)", "Etwas geht raus, etwas anderes kommt hinzu."],
+  ["aufwand", "Nur Aufwand, keine Kosten", "Gehört nicht in die Kostenrechnung."],
+];
+
+let stand = laden();
+let ui = {
+  ansicht: "schueler", // or lehrer
+  materialId: FALL.materialien[0].id,
+  stellenZeile: FALL.bab.primaer[0].kostenart_id,
+  stellenPhase: "primaer", // primaer | umlage | saetze
+  artenPhase: "zuordnung", // zuordnung | bueb
+  umlageId: FALL.bab.umlagen[0].von,
+  belegWahl: null,
+  meldung: null,
+  animSkip: false,
+};
+
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function save() { speichern(stand); }
+function $(sel, el = document) { return el.querySelector(sel); }
+
+function sterneHtml(n) {
+  const v = Number(n) || 0;
+  let s = "";
+  for (let i = 1; i <= 3; i++) {
+    if (v >= i) s += "★";
+    else if (v >= i - 0.5) s += "½";
+    else s += "☆";
+  }
+  return `<span class="sterne" title="Sterne dieser Station">${s}</span>`;
+}
+
+function hinten(msg, typ = "info") {
+  ui.meldung = { text: msg, typ };
+}
+
+function kopf(station) {
+  const kurz = { start: "Überblick", bezug: "Bezug", arten: "Arten", stellen: "Stellen", traeger: "Träger", ende: "Ergebnis" };
+  const pills = STATIONEN.map((id) => {
+    const on = stand.station === id && ui.ansicht === "schueler";
+    const done = stand.stationFertig[id];
+    const locked = !istFreigegeben(stand, id);
+    const cls = ["pill", on ? "on" : "", done && !on ? "done" : "", locked ? "locked" : ""].filter(Boolean).join(" ");
+    return `<button type="button" class="${cls}" data-go="${id}" title="${STATION_TITEL[id]}">${kurz[id]}</button>`;
+  }).join("");
+  return `<header class="top">
+    <div class="brand"><h1>Kostenstrom</h1><span class="sub">Sonnberg · November</span></div>
+    <nav class="pills" aria-label="Stationen">${pills}</nav>
+    <div class="top-actions">
+      ${sterneHtml(stand.sterne[station] ?? 3)}
+      <span class="xp">${stand.xp} XP</span>
+      <span class="entwurf">v1</span>
+      <button type="button" class="ghost" id="btnLese" aria-pressed="${document.body.classList.contains("lese")}">Lesemodus</button>
+      ${ui.ansicht === "lehrer" ? `<button type="button" class="ghost" id="btnSchueler">Zur Schüleransicht</button>` : `<button type="button" class="ghost" id="btnLehrer">Lehrkraft</button>`}
+    </div>
+  </header>`;
+}
+
+function fuss() {
+  return `<p class="fuss-klein">Kein Tracking. Der Stand bleibt nur in diesem Browser. Entwurf, nicht veröffentlicht. Erfundener Beispielbetrieb.</p>`;
+}
+
+function actions(html) {
+  return `<div class="actions">${html}</div>`;
+}
+
+function fluss() {
+  const idx = Math.max(0, STATIONEN.indexOf(stand.station));
+  const pct = stand.station === "ende" || stand.stationFertig.ende ? 100 : (idx / (STATIONEN.length - 1)) * 100;
+  return `<div class="strom-leiste" aria-hidden="true"><i style="width:${pct}%"></i></div>`;
+}
+
+function render() {
+  const root = document.getElementById("app");
+  document.body.classList.toggle("lehrer", ui.ansicht === "lehrer");
+  document.body.classList.toggle("beamer", !!stand.beamer);
+  document.body.classList.toggle("reduced", reduced);
+  if (ui.ansicht === "lehrer") {
+    root.innerHTML = kopf(stand.station) + fluss() + renderLehrer() + fuss();
+  } else {
+    const view = {
+      start: renderStart,
+      bezug: renderBezug,
+      arten: renderArten,
+      stellen: renderStellen,
+      traeger: renderTraeger,
+      ende: renderEnde,
+    }[stand.station] || renderStart;
+    root.innerHTML = kopf(stand.station) + fluss() + view() + fuss();
+  }
+  bind();
+}
+
+function renderStart() {
+  const skip = reduced || ui.animSkip || stand.stationFertig.start;
+  if (skip) document.body.classList.add("skip-anim");
+  else document.body.classList.remove("skip-anim");
+  return `
+  <section class="szene-app">
+    <img src="assets/baeckerei_aquarell_weit.jpg" alt="Aquarell der Backstube, Brot und eine angeschnittene Sachertorte.">
+    <div class="overlay">
+      <p class="kicker">Ein Monat Kostenrechnung</p>
+      <h2>Vom Mehlsack bis zum Gewinn</h2>
+      <p>${FALL.ui_texte.start}</p>
+    </div>
+  </section>
+  <main class="inhalt">
+    <div class="fluss-spiel" aria-hidden="true"><span></span></div>
+    <div class="stationen-grid">
+      ${[
+        ["1", "Bezugskalkulation", "Was kostet das Mehl, wenn es in der Backstube steht?", formatEur(FALL.summen.fertigungsmaterial, { withEuro: true })],
+        ["2", "Kostenarten", "Welche Beträge sind Kosten? Die Spende bleibt außen.", formatEur(FALL.summen.selbstkosten, { withEuro: true })],
+        ["3", "Kostenstellen", "Schieb die Anteile. Dann die Hilfsstellen umlegen.", "20 · 50 · 20 · 10 %"],
+        ["4", "Träger und Preis", "Tippe einen Nettopreis. Grün ist Gewinn, rot ist Verlust.", "Plan " + formatEur(FALL.summen.plan_betriebsergebnis, { withEuro: true })],
+      ].map(([nr, t, p, a]) => `<div class="st-card" style="cursor:default"><div class="nr">${nr}</div><h3>${t}</h3><p>${p}</p><div class="amt">${a}</div></div>`).join("")}
+    </div>
+    ${actions(`<button type="button" class="btn" id="btnStart">Fall starten</button>
+      <button type="button" class="btn ghost" id="btnAnim">${skip ? "Animation ansehen" : "Animation überspringen"}</button>
+      <span class="hint">Die Animation erklärt die Idee, das Rechnen kommt danach. Bei reduzierter Bewegung bleibt die Szene ruhig.</span>`)}
+  </main>`;
+}
+
+function renderBezug() {
+  const m = FALL.materialien.find((x) => x.id === ui.materialId);
+  const st = stand.bezug[m.id];
+  const werte = { ...(st.werte || {}) };
+  const tabs = FALL.materialien.map((x) =>
+    `<button type="button" class="pill${x.id === m.id ? " on" : ""}${stand.bezug[x.id].fertig ? " done" : ""}" data-mat="${x.id}">${x.name}</button>`
+  ).join("");
+  const bausteine = [
+    ["Listenpreis gesamt", m.listeneinkaufspreis],
+    ["Rabatt", m.rabatt_prozent + " %"],
+    ["Fakturenspesen", m.fakturenspesen],
+    ["Skonto", m.skonto_prozent + " %"],
+    ["eigene Bezugsspesen", m.eigene_bezugsspesen],
+  ].map(([l, v]) => `<button type="button" class="baustein" data-chip="${typeof v === "number" ? formatEur(v) : v}">${l}: ${typeof v === "number" ? formatEur(v, { withEuro: true }) : v}</button>`).join("");
+  const zeilen = KETTE_ZEILEN.map(([k, lab]) => {
+    const val = werte[k] ?? "";
+    const show = val === "" ? "" : (typeof val === "number" ? formatEur(val) : val);
+    return `<tr><td>${lab}</td><td class="r"><input inputmode="decimal" data-feld="${k}" value="${show}" aria-label="${lab}"></td></tr>`;
+  }).join("");
+  const meldung = ui.meldung ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
+  const fertigAlle = FALL.materialien.every((x) => stand.bezug[x.id].fertig);
+  const aktion = actions(`
+      <button type="button" class="btn" id="btnPruefeBezug">Kette prüfen</button>
+      ${fertigAlle ? `<button type="button" class="btn" data-go="arten">Weiter zu den Kostenarten</button>` : `<button type="button" class="btn ghost" id="btnBezugWeiterHint">Weiter zu den Kostenarten</button>`}
+    `);
+  return `<main class="inhalt">
+    <h2 style="font-family:'Playfair Local',Georgia,serif;margin:8px 0 4px">Bezugskalkulation</h2>
+    <p class="muted">Zieh Rabatt und Skonto ab, setze die Spesen an der richtigen Stelle. Endzeile: <strong>Einstandspreis</strong>.</p>
+    <div class="pills" style="margin:8px 0">${tabs}</div>
+    <div class="grid-2 bezug-layout">
+      <div class="card kette">
+        <h3>${m.name}${m.menge && m.einheit !== "Lieferung" ? `, ${formatEur(m.menge, { minDecimals: 0, maxDecimals: 0 })} ${m.einheit}` : ""}</h3>
+        <p class="muted" style="font-size:13px;margin:4px 0">${m.fakturenspesen_text || ""} ${m.eigene_bezugsspesen_text ? "· " + m.eigene_bezugsspesen_text : ""}</p>
+        <p style="margin:4px 0;font-size:13px">Zahl eintippen oder einen Baustein auf das aktive Feld setzen.</p>
+        <div class="bausteine">${bausteine}</div>
+        <table class="kette-tbl kette-kompakt"><thead><tr><th>Zeile</th><th class="r">€</th></tr></thead><tbody>${zeilen}</tbody></table>
+        ${meldung}
+      </div>
+      <div class="card seite">
+        <h3>Deine Zahlen</h3>
+        <p class="muted" style="font-size:13px">Die Umsatzsteuer gehört nicht in die Kette. Rabatt und Skonto rechnest du vom Hundert, immer von der Zeile darüber. Fakturenspesen stehen auf der Lieferantenrechnung – vor dem Skonto. Eigene Bezugsspesen kommen nach dem Kassapreis.</p>
+        ${st.fertig ? `<div class="meldung ok">Einstandspreis ${formatEur(m.kette.einstandspreis, { withEuro: true })}${m.einstand_je != null && m.einheit !== "Lieferung" ? `<br>Je ${m.einheit}: ${formatEur(m.einstand_je, { withEuro: true })}` : ""}</div>` : ""}
+        ${fertigAlle ? `<div class="meldung ok">Alle Lieferungen sitzen. Fertigungsmaterial insgesamt ${formatEur(FALL.summen.fertigungsmaterial, { withEuro: true })}.</div>` : ""}
+      </div>
+      ${aktion}
+    </div>
+  </main>`;
+}
+
+function renderArten() {
+  const z = stand.arten.zuordnung || {};
+  const chips = FALL.kostenartenrechnung.bueb.map((row) => {
+    const ist = z[row.kostenart_id];
+    const cls = ["beleg", ui.belegWahl === row.kostenart_id ? "wahl" : "", ist ? (ART_SOLL[row.kostenart_id] === ist ? "ok" : "bad") : ""].join(" ");
+    return `<button type="button" class="${cls}" draggable="true" data-beleg="${row.kostenart_id}"><strong>${row.bezeichnung}</strong><br><span class="muted">${formatEur(row.aufwand, { withEuro: true })} Aufwand</span></button>`;
+  }).join("");
+  const noch = FALL.kostenartenrechnung.bueb.filter((r) => !z[r.kostenart_id]);
+  const zonen = ART_ZONEN.map(([id, titel, erkl]) => {
+    const innen = FALL.kostenartenrechnung.bueb.filter((r) => z[r.kostenart_id] === id).map((r) =>
+      `<div class="beleg kompakt" style="cursor:default">${r.bezeichnung}</div>`
+    ).join("") || `<p class="muted" style="font-size:13px">Hierhin ziehen oder zuerst eine Zeile, dann diese Fläche antippen.</p>`;
+    return `<div class="zone" data-zone="${id}"><h3>${titel}</h3><p class="muted zone-erkl">${erkl}</p>${innen}</div>`;
+  }).join("");
+  const buebRows = FALL.kostenartenrechnung.bueb.map((r) => {
+    const val = stand.arten.buebKosten?.[r.kostenart_id];
+    const show = val === "" || val == null ? "" : (typeof val === "number" ? formatEur(val) : val);
+    return `<tr>
+      <td class="col-konto">${r.konto}</td>
+      <td>${r.bezeichnung}<span class="nur-handy muted"><br>− ${formatEur(r.abgrenzung_minus)} + ${formatEur(r.abgrenzung_plus)}</span></td>
+      <td class="r">${formatEur(r.aufwand)}</td>
+      <td class="r col-pm">${formatEur(r.abgrenzung_minus)}</td>
+      <td class="r col-pm">${formatEur(r.abgrenzung_plus)}</td>
+      <td class="r"><input inputmode="decimal" data-bueb="${r.kostenart_id}" value="${show}" aria-label="Kosten ${r.bezeichnung}"></td>
+    </tr>`;
+  }).join("");
+  const meldung = ui.meldung ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
+  const phase = ui.artenPhase || "zuordnung";
+  const buebSum = FALL.kostenartenrechnung.bueb.reduce((s, r) => ({
+    aufwand: s.aufwand + r.aufwand,
+    minus: s.minus + r.abgrenzung_minus,
+    plus: s.plus + r.abgrenzung_plus,
+    kosten: s.kosten + r.kosten,
+  }), { aufwand: 0, minus: 0, plus: 0, kosten: 0 });
+  const artenAktion = actions(`
+      <button type="button" class="btn" id="btnPruefeArten">Zuordnung und BÜB prüfen</button>
+      ${stand.arten.fertig ? `<button type="button" class="btn" data-go="stellen">Weiter zu den Kostenstellen</button>` : `<button type="button" class="btn ghost" id="btnArtenHint">Weiter zu den Kostenstellen</button>`}
+    `);
+  const zuordnungCard = `<div class="card">
+      <div class="arbeitskopf">
+        <div>
+          <h3>Ordne die Zeilen zu</h3>
+          ${noch.length ? "" : `<p class="muted" style="margin:0">Alle Zeilen sind zugeordnet.</p>`}
+        </div>
+        ${artenAktion}
+      </div>
+      ${noch.length ? `<div style="display:grid;grid-template-columns:minmax(200px,240px) 1fr;gap:12px" class="arten-grid"><div>${FALL.kostenartenrechnung.bueb.filter((r)=>!z[r.kostenart_id]).map((r)=>`<button type="button" class="beleg${ui.belegWahl===r.kostenart_id?" wahl":""}" draggable="true" data-beleg="${r.kostenart_id}"><strong>${r.bezeichnung}</strong><br><span class="muted">${formatEur(r.aufwand,{withEuro:true})} Aufwand</span></button>`).join("")}</div><div class="zonen">${zonen}</div></div>` : `<div class="zonen zonen-voll">${zonen}</div>`}
+    </div>`;
+  const buebCard = `<div class="card">
+      <div class="arbeitskopf">
+        <div>
+          <h3>Betriebsüberleitungsbogen – Kostenspalte</h3>
+          <p class="muted" style="font-size:13px;margin:0">Kontrolle: Aufwand − Abgrenzung + Abgrenzung = Kosten. Ziel: ${formatEur(FALL.summen.selbstkosten, { withEuro: true })}.</p>
+        </div>
+        ${artenAktion}
+      </div>
+      <div style="overflow:auto">
+      <table class="kette-tbl kette-kompakt bueb-tbl">
+        <thead><tr><th class="col-konto">Konto</th><th>Art</th><th class="r">Aufwand</th><th class="r col-pm">−</th><th class="r col-pm">+</th><th class="r">Kosten</th></tr></thead>
+        <tbody>${buebRows}
+          <tr class="sum"><td class="col-konto"></td><td>Summe</td><td class="r">${formatEur(buebSum.aufwand)}</td><td class="r col-pm">${formatEur(buebSum.minus)}</td><td class="r col-pm">${formatEur(buebSum.plus)}</td><td class="r">${formatEur(buebSum.kosten)}</td></tr>
+        </tbody>
+      </table>
+      </div>
+      ${meldung}
+    </div>`;
+  return `<main class="inhalt">
+    <div class="zeile-kopf">
+      <div>
+        <h2 style="font-family:'Playfair Local',Georgia,serif;margin:4px 0">Kostenartenrechnung</h2>
+        <p class="muted" style="margin:0">Welche Beträge sind Kosten? Spenden bleiben außen, der Unternehmerlohn gehört hinein.</p>
+      </div>
+      <div class="pills">
+        <button type="button" class="pill${phase==="zuordnung"?" on":""}" data-arten-phase="zuordnung">1. Zuordnen</button>
+        <button type="button" class="pill${phase==="bueb"?" on":""}" data-arten-phase="bueb">2. Betriebsüberleitungsbogen</button>
+      </div>
+    </div>
+    ${phase === "bueb" ? buebCard : zuordnungCard}
+  </main>`;
+}
+
+function pctEingabe(rowId, stellenMap, betrag) {
+  // stellenMap is {modus, stellen} or we derive pct from euros
+}
+
+function renderStellen() {
+  const ph = ui.stellenPhase;
+  const loes = loesungStellen();
+  const primaer = stand.stellen.primaer || {};
+  const kurzName = {
+    kalk_afa: "Abschreibung",
+    kalk_zinsen: "Zinsen",
+    kalk_unternehmerlohn: "Unternehmerlohn",
+    fuhrpark_betrieb: "Fuhrpark",
+    hilfsstoffe: "Hilfsstoffe",
+    hilfsloehne: "Hilfslöhne",
+    gehaelter: "Gehälter",
+    energie: "Energie",
+    miete: "Miete",
+    werbung: "Werbung",
+  };
+  const list = FALL.bab.primaer.map((row) => {
+    const done = primaer[row.kostenart_id];
+    return `<button type="button" class="liste-zeile${ui.stellenZeile===row.kostenart_id&&ph==="primaer"?" on":""}" data-zeile="${row.kostenart_id}">
+      <strong>${kurzName[row.kostenart_id] || row.bezeichnung}</strong>
+      <span class="muted">${formatEur(row.betrag)}${done ? " ✓" : ""}</span>
+    </button>`;
+  }).join("");
+  let mitte = "";
+  if (ph === "primaer") {
+    const row = FALL.bab.primaer.find((r) => r.kostenart_id === ui.stellenZeile);
+    const got = primaer[row.kostenart_id];
+    const ziele = STELLEN_ALLE.filter((id) => Number(row.stellen[id]) !== 0 || (got?.stellen && Number(got.stellen[id])));
+    const zieleShow = ziele.length ? ziele : STELLEN_ALLE;
+    // default pct from current or from zeros
+    let pct = {};
+    if (got?.modus === "prozent") pct = { ...got.stellen };
+    else if (got?.modus === "euro") {
+      const b = cents(row.betrag);
+      for (const id of STELLEN_ALLE) pct[id] = b ? Math.round((cents(got.stellen[id] || 0) / b) * 10000) / 100 : 0;
+    } else {
+      for (const id of STELLEN_ALLE) pct[id] = 0;
+    }
+    const sum = prozenteSumme(Object.fromEntries(zieleShow.map((id) => [id, pct[id] || 0])));
+    const euros = Math.abs(sum - 100) < 0.05 ? verteileProzent(cents(row.betrag), Object.fromEntries(zieleShow.map((id) => [id, pct[id] || 0]))) : null;
+    const sliders = zieleShow.map((id) => `
+      <div class="slider-row">
+        <label><span class="dot" style="background:${STELLEN_FARBE[id]};width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px"></span>${STELLEN_NAME[id]}</label>
+        <input type="range" min="0" max="100" step="1" value="${Math.round(pct[id] || 0)}" data-pct="${id}">
+        <span class="pct">${Math.round(pct[id] || 0)}&nbsp;%</span>
+        <span class="eur">${euros ? formatEur(fromCents(euros[id] || 0)) : "—"}</span>
+      </div>`).join("");
+    mitte = `<div class="card stelle-mitte">
+      <h3>${row.bezeichnung} verteilen</h3>
+      <p class="muted">${row.schluessel}</p>
+      <p>Betrag: <strong>${formatEur(row.betrag, { withEuro: true })}</strong></p>
+      ${sliders}
+      <p style="font-weight:700;color:${Math.abs(sum-100)<0.05 ? "var(--ok)" : "var(--bad)"}">Summe ${formatEur(sum, { minDecimals: 0, maxDecimals: 1 }).replace(",0","")} %</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button type="button" class="btn ghost" id="btnVorschlag">Vorschlag laut Schlüssel</button>
+        <button type="button" class="btn" id="btnZeileOk">Zeile übernehmen</button>
+      </div>
+    </div>`;
+  } else if (ph === "umlage") {
+    const u = FALL.bab.umlagen.find((x) => x.von === ui.umlageId);
+    const got = (stand.stellen.umlagen || {})[u.von];
+    let pct = {};
+    if (got?.modus === "prozent") pct = { ...got.stellen };
+    else if (got?.modus === "euro") {
+      const b = cents(u.betrag);
+      for (const id of HAUPTSTELLEN) pct[id] = b ? Math.round((cents(got.stellen[id] || 0) / b) * 10000) / 100 : 0;
+    } else for (const id of HAUPTSTELLEN) pct[id] = 0;
+    const sum = prozenteSumme(pct);
+    const euros = Math.abs(sum - 100) < 0.05 ? verteileProzent(cents(u.betrag), pct) : null;
+    const sliders = HAUPTSTELLEN.map((id) => `
+      <div class="slider-row">
+        <label>${STELLEN_NAME[id]}</label>
+        <input type="range" min="0" max="100" step="1" value="${Math.round(pct[id] || 0)}" data-upct="${id}">
+        <span class="pct">${Math.round(pct[id] || 0)}&nbsp;%</span>
+        <span class="eur">${euros ? formatEur(fromCents(euros[id] || 0)) : "—"}</span>
+      </div>`).join("");
+    mitte = `<div class="card stelle-mitte">
+      <h3>Umlage ${STELLEN_NAME[u.von]} · ${formatEur(u.betrag, { withEuro: true })}</h3>
+      <p class="muted">${u.schluessel}</p>
+      <div class="pills" style="margin-bottom:8px">${FALL.bab.umlagen.map((x)=>`<button type="button" class="pill${x.von===u.von?" on":""}" data-umlage="${x.von}">${STELLEN_NAME[x.von]}</button>`).join("")}</div>
+      ${sliders}
+      <p style="font-weight:700;color:${Math.abs(sum-100)<0.05 ? "var(--ok)" : "var(--bad)"}">Summe ${Math.round(sum)} %</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button type="button" class="btn ghost" id="btnUmlageVorschlag">Vorschlag laut Schlüssel</button>
+        <button type="button" class="btn" id="btnUmlageOk">Umlage übernehmen</button>
+      </div>
+    </div>`;
+  } else {
+    const s = stand.stellen.saetze || {};
+    mitte = `<div class="card stelle-mitte">
+      <h3>Zuschlagssätze rechnen</h3>
+      <p class="muted">MGK durch Fertigungsmaterial, FGK durch Fertigungslohn, VwGK und VtGK durch die Herstellkosten.</p>
+      <p>FM ${formatEur(FALL.summen.fertigungsmaterial, { withEuro: true })} · FL ${formatEur(FALL.summen.fertigungslohn, { withEuro: true })} · HK erhältst du, sobald die Umlage steht.</p>
+      ${[["mgk","MGK %","Lager-GK / FM"],["fgk","FGK %","Backstuben-GK / FL"],["vwgk","VwGK %","Verwaltungs-GK / HK"],["vtgk","VtGK %","Verkaufs-GK / HK"]].map(([k,l,h])=>`
+        <p><label>${l} <input inputmode="decimal" data-satz="${k}" value="${s[k]??""}" style="width:5rem;margin-left:8px" aria-label="${l}"> <span class="muted">${h}</span></label></p>`).join("")}
+    </div>`;
+  }
+  const meldung = ui.meldung ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
+  return `<main class="inhalt">
+    <h2 style="font-family:'Playfair Local',Georgia,serif;margin:8px 0 4px">Kostenstellenrechnung</h2>
+    <p class="muted">${FALL.ui_texte.stellen}</p>
+    <div class="pills" style="margin:8px 0">
+      <button type="button" class="pill${ph==="primaer"?" on":""}" data-phase="primaer">1. Verteilen</button>
+      <button type="button" class="pill${ph==="umlage"?" on":""}" data-phase="umlage">2. Hilfsstellen umlegen</button>
+      <button type="button" class="pill${ph==="saetze"?" on":""}" data-phase="saetze">3. Zuschlagssätze</button>
+    </div>
+    <div class="grid-3 stellen-layout">
+      <div class="card gk-karte"><h3>Gemeinkosten ${formatEur(FALL.summen.gemeinkosten, { withEuro: true })}</h3><div class="gk-scroll">${list}</div></div>
+      ${mitte}
+      <div class="card ziel-karte">
+        <h3>Ziel nach der Umlage</h3>
+        <ul class="ziel-liste">
+          <li>Lager (MGK) ${formatEur(FALL.bab.nach_umlage.einkauf_lager)}</li>
+          <li>Backstube (FGK) ${formatEur(FALL.bab.nach_umlage.backstube)}</li>
+          <li>Verwaltung ${formatEur(FALL.bab.nach_umlage.verwaltung)}</li>
+          <li>Verkauf ${formatEur(FALL.bab.nach_umlage.verkauf)}</li>
+        </ul>
+        ${meldung}
+      </div>
+    </div>
+    ${actions(`
+      <button type="button" class="btn" id="btnPruefeStellen">Kostenstellen prüfen</button>
+      ${stand.stellen.fertig ? `<button type="button" class="btn" data-go="traeger">Weiter zu Träger und Preis</button>` : `<button type="button" class="btn ghost" id="btnStellenHint">Weiter zu Träger und Preis</button>`}
+    `)}
+  </main>`;
+}
+
+function renderTraeger() {
+  const preise = {};
+  for (const p of FALL.produkte) {
+    const v = stand.traeger[p.id]?.nvp;
+    preise[p.id] = v === "" || v == null ? "" : v;
+  }
+  const zahlen = {};
+  for (const p of FALL.produkte) {
+    const n = typeof preise[p.id] === "number" ? preise[p.id] : fromCents(parseBetrag(preise[p.id]) ?? NaN);
+    if (Number.isFinite(n)) zahlen[p.id] = n;
+  }
+  const erg = monatsErgebnis(zahlen);
+  const karten = FALL.produkte.map((p) => {
+    const kal = produktKalkulation(p);
+    const nvp = zahlen[p.id];
+    const offen = nvp == null;
+    const ampel = offen ? "" : preisAmpel(nvp, kal.selbstkosten_je);
+    const ust = offen ? null : ustAufNvp(nvp, UST_PROZENT);
+    const cls = "card prod " + (ampel === "verlust" ? "bad-card" : ampel === "gewinn" || ampel === "gedeckt" ? "ok-card" : "");
+    const show = preise[p.id] === "" || preise[p.id] == null ? "" : (typeof preise[p.id] === "number" ? formatEur(preise[p.id]) : preise[p.id]);
+    const jeHinweis = p.id === "kaisersemmel"
+      ? `÷ ${formatEur(p.menge, { minDecimals: 0, maxDecimals: 0 })} Stück = <strong>${formatEur(0.2, { withEuro: true })}</strong> je Stück`
+      : `je ${p.einheit}: ${formatEur(kal.selbstkosten_je, { withEuro: true })}`;
+    let ampHtml = "";
+    if (ampel === "gewinn") ampHtml = `<span class="tag ok">Gewinn ${formatEur(fromCents((cents(nvp) * p.menge) - kal.selbstkosten), { withEuro: true })}</span>`;
+    if (ampel === "verlust") ampHtml = `<span class="tag bad">Verlust ${formatEur(fromCents(kal.selbstkosten - cents(nvp) * p.menge), { withEuro: true })}</span>`;
+    if (ampel === "gedeckt") ampHtml = `<span class="tag ok">Gerade gedeckt, kein Gewinn</span>`;
+    return `<article class="${cls}">
+      <h3>${p.name}</h3>
+      <p class="menge muted">${formatEur(p.menge, { minDecimals: 0, maxDecimals: 0 })} ${p.einheit}</p>
+      <table class="kette-tbl">
+        <tr><td>Fertigungsmaterial</td><td class="r">${formatEur(p.fertigungsmaterial)}</td></tr>
+        <tr><td>+ MGK 20 %</td><td class="r">${formatEur(fromCents(kal.mgk))}</td></tr>
+        <tr><td>+ Fertigungslohn</td><td class="r">${formatEur(p.fertigungslohn)}</td></tr>
+        <tr><td>+ FGK 50 %</td><td class="r">${formatEur(fromCents(kal.fgk))}</td></tr>
+        <tr><td>= Herstellkosten</td><td class="r">${formatEur(fromCents(kal.herstellkosten))}</td></tr>
+        <tr><td>+ VwGK 20 % / VtGK 10 %</td><td class="r">${formatEur(fromCents(kal.vwgk + kal.vtgk))}</td></tr>
+        <tr class="sum"><td>Selbstkosten</td><td class="r">${formatEur(fromCents(kal.selbstkosten))}</td></tr>
+      </table>
+      <p class="muted" style="font-size:13px">${jeHinweis}</p>
+      <p style="margin:8px 0 4px"><label>Nettoverkaufspreis je ${p.einheit}<br>
+        <input class="preis-in" inputmode="decimal" data-nvp="${p.id}" value="${show}"> €</label></p>
+      ${ust ? `<p>USt 10 %: ${formatEur(fromCents(ust.ust), { withEuro: true })} · Bruttoverkaufspreis <strong>${formatEur(fromCents(ust.bvp), { withEuro: true })}</strong></p>` : `<p class="muted">10 % USt kommen auf den Nettopreis und ergeben den Bruttopreis.</p>`}
+      ${ampHtml}
+    </article>`;
+  }).join("");
+  const be = erg.komplett ? `<div class="meldung ${erg.betriebsergebnis >= 0 ? "ok" : "bad"}">Betriebsergebnis (netto): ${formatEur(fromCents(erg.betriebsergebnis), { withEuro: true })} · Deckungsbeitrag ${formatEur(fromCents(erg.deckungsbeitrag), { withEuro: true })} · minus fixe Gemeinkosten ${formatEur(fromCents(erg.fixeGemeinkosten), { withEuro: true })}.</div>` : `<p class="muted">Tippe für jedes Gebäck einen Nettopreis. Grün und rot beziehen sich auf den Nettopreis, nicht auf den Bruttopreis.</p>`;
+  return `<main class="inhalt">
+    <h2 style="font-family:'Playfair Local',Georgia,serif;margin:8px 0 4px">Kostenträger und Verkaufspreis</h2>
+    <p class="muted">${FALL.ui_texte.traeger}</p>
+    <div class="prod-grid">${karten}</div>
+    <div class="card" style="margin-top:12px">
+      <h3>Monat November</h3>
+      ${be}
+    </div>
+    ${actions(`
+      ${erg.komplett ? `<button type="button" class="btn" id="btnZumEnde">Zum Betriebsergebnis</button>` : `<button type="button" class="btn ghost" id="btnPreisHint">Zum Betriebsergebnis</button>`}
+    `)}
+  </main>`;
+}
+
+function renderEnde() {
+  const preise = {};
+  for (const p of FALL.produkte) {
+    const v = stand.traeger[p.id]?.nvp;
+    if (v !== "" && v != null) preise[p.id] = typeof v === "number" ? v : fromCents(parseBetrag(v) ?? 0);
+  }
+  const erg = monatsErgebnis(preise);
+  const zeilen = erg.zeilen.map((z) => {
+    const p = FALL.produkte.find((x) => x.id === z.id);
+    if (z.offen) return `<tr><td>${p.name}</td><td colspan="3" class="muted">noch kein Preis</td></tr>`;
+    return `<tr><td>${p.name}</td><td class="r">${formatEur(fromCents(z.nvp))}</td><td class="r">${formatEur(fromCents(z.erloes))}</td><td class="r">${z.ampel === "verlust" ? "Verlust" : z.ampel === "gedeckt" ? "gedeckt" : "Gewinn"} ${formatEur(fromCents(z.gewinn))}</td></tr>`;
+  }).join("");
+  return `<main class="inhalt">
+    <section class="szene-app" style="height:140px;margin:0 -22px">
+      <img src="assets/baeckerei_aquarell_weit.jpg" alt="">
+      <div class="overlay"><h2>Der Monat ist gerechnet</h2></div>
+    </section>
+    <div class="card" style="margin-top:12px">
+      <h3>Betriebsergebnis, netto</h3>
+      <table class="kette-tbl">
+        <thead><tr><th>Produkt</th><th class="r">NVP</th><th class="r">Erlös</th><th class="r">gegenüber SK</th></tr></thead>
+        <tbody>${zeilen}
+          <tr class="sum"><td>Erlös</td><td></td><td class="r">${formatEur(fromCents(erg.erloes))}</td><td></td></tr>
+          <tr><td>Selbstkosten</td><td></td><td class="r">${formatEur(fromCents(erg.selbstkosten))}</td><td></td></tr>
+          <tr class="sum"><td>Betriebsergebnis</td><td></td><td class="r">${formatEur(fromCents(erg.betriebsergebnis), { withEuro: true })}</td><td></td></tr>
+          <tr><td>Deckungsbeitrag (Preis − FM − FL)</td><td></td><td class="r">${formatEur(fromCents(erg.deckungsbeitrag))}</td><td></td></tr>
+          <tr><td>− fixe Gemeinkosten</td><td></td><td class="r">${formatEur(fromCents(erg.fixeGemeinkosten))}</td><td></td></tr>
+        </tbody>
+      </table>
+      <p class="muted">Die 10 % USt stehen nicht in dieser Rechnung. Der Bruttopreis ist das, was die Kundin zahlt.</p>
+      <p>Sterne in dieser Stunde: ${sterneHtml(stand.sterne.bezug)} Bezug · ${sterneHtml(stand.sterne.arten)} Arten · ${sterneHtml(stand.sterne.stellen)} Stellen · ${sterneHtml(stand.sterne.traeger)} Träger · ${stand.xp} XP</p>
+    </div>
+    ${actions(`
+      <button type="button" class="btn" data-go="traeger">Andere Preise ausprobieren</button>
+      <button type="button" class="btn ghost" data-go="start">Zur Übersicht</button>
+    `)}
+  </main>`;
+}
+
+function renderLehrer() {
+  const loesHinweis = "Der Live-Überblick für die Klasse kommt in einer späteren Version. In v1 bleiben Beamer, Freischalten und Lösungen auf diesem Gerät.";
+  return `<main class="inhalt">
+    <h2 style="font-family:'Playfair Local',Georgia,serif">Lehreransicht</h2>
+    <div class="lehrer-grid">
+      <div class="card">
+        <h3>Stationen</h3>
+        <div class="toggle"><span>Alle Stationen freischalten</span><button type="button" class="switch${stand.freiAlle?" on":""}" id="swFrei" role="switch" aria-checked="${!!stand.freiAlle}"><i></i></button></div>
+        <p class="muted" style="font-size:13px;margin-top:8px">Voreinstellung: der Reihe nach. Ohne Freischalten kommt die Klasse erst weiter, wenn eine Station geschafft ist.</p>
+        <div class="toggle"><span>Beamer-Modus</span><button type="button" class="switch${stand.beamer?" on":""}" id="swBeamer" role="switch" aria-checked="${!!stand.beamer}"><i></i></button></div>
+        <p style="margin-top:14px"><button type="button" class="btn" id="btnLoesung">Lösung dieser Station zeigen</button></p>
+        <p><button type="button" class="btn ghost" id="btnReset">Stand auf diesem Gerät löschen</button></p>
+      </div>
+      <div class="card">
+        <h3>Beamer und Muster</h3>
+        <p>Im Beamer-Modus werden die Zahlen größer, die Leiste schlichter. Von hinten im Saal lesbar.</p>
+        <p>„Lösung zeigen“ füllt die aktuelle Station auf diesem Gerät. Die Schülergeräte bleiben unberührt – jedes Gerät hat seinen eigenen Stand.</p>
+        <p class="muted">${loesHinweis}</p>
+      </div>
+      <div class="card">
+        <h3>Planwerte, zum Nachschlagen</h3>
+        <p>Selbstkosten: Semmel ${formatEur(0.2)} · Brot ${formatEur(3.12)} · Torte ${formatEur(31.2)} je Stück.</p>
+        <p>Plan-NVP: ${FALL.produkte.map((p)=>`${p.name} ${formatEur(p.plan_nettoverkaufspreis)} (brutto ${formatEur(p.plan_bruttoverkaufspreis)})`).join(" · ")}.</p>
+        <p>Betriebsergebnis zum Plan: ${formatEur(FALL.summen.plan_betriebsergebnis, { withEuro: true })}.</p>
+      </div>
+    </div>
+  </main>`;
+}
+
+function sammelnBezug() {
+  const werte = {};
+  document.querySelectorAll("[data-feld]").forEach((inp) => {
+    werte[inp.dataset.feld] = inp.value;
+  });
+  return werte;
+}
+
+function sammelnBueb() {
+  const o = { ...(stand.arten.buebKosten || {}) };
+  document.querySelectorAll("[data-bueb]").forEach((inp) => { o[inp.dataset.bueb] = inp.value; });
+  return o;
+}
+
+function sammelnSaetze() {
+  const o = { ...(stand.stellen.saetze || {}) };
+  document.querySelectorAll("[data-satz]").forEach((inp) => { o[inp.dataset.satz] = inp.value; });
+  return o;
+}
+
+function sammelnPreise() {
+  const o = {};
+  for (const p of FALL.produkte) {
+    const inp = document.querySelector(`[data-nvp="${p.id}"]`);
+    if (inp) o[p.id] = inp.value;
+    else o[p.id] = stand.traeger[p.id]?.nvp ?? "";
+  }
+  return o;
+}
+
+function gehen(id) {
+  if (ui.ansicht === "lehrer") {
+    stand.station = id;
+    ui.ansicht = "schueler";
+    save();
+    ui.meldung = null;
+    render();
+    return;
+  }
+  if (!istFreigegeben(stand, id)) {
+    hinten(sperrGrund(stand, id), "info");
+    render();
+    return;
+  }
+  stand.station = id;
+  if (id === "start") stand.stationFertig.start = true;
+  save();
+  ui.meldung = null;
+  render();
+}
+
+function bind() {
+  document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => gehen(b.dataset.go)));
+  const lese = $("#btnLese");
+  if (lese) lese.onclick = () => { document.body.classList.toggle("lese"); render(); };
+  const lehr = $("#btnLehrer");
+  if (lehr) lehr.onclick = () => { ui.ansicht = "lehrer"; render(); };
+  const sch = $("#btnSchueler");
+  if (sch) sch.onclick = () => { ui.ansicht = "schueler"; render(); };
+
+  const start = $("#btnStart");
+  if (start) start.onclick = () => {
+    stand.stationFertig.start = true;
+    stand.station = "bezug";
+    save();
+    ui.animSkip = true;
+    gehen("bezug");
+  };
+  const anim = $("#btnAnim");
+  if (anim) anim.onclick = () => {
+    ui.animSkip = !ui.animSkip && !reduced ? true : false;
+    if (anim.textContent.includes("ansehen")) ui.animSkip = false;
+    else ui.animSkip = true;
+    render();
+  };
+
+  document.querySelectorAll("[data-mat]").forEach((b) => b.onclick = () => { ui.materialId = b.dataset.mat; ui.meldung = null; render(); });
+  document.querySelectorAll("[data-chip]").forEach((b) => b.onclick = () => {
+    const akt = document.querySelector("[data-feld]:focus") || document.querySelector("[data-feld]");
+    if (akt) { akt.value = b.dataset.chip; akt.focus(); }
+  });
+  const pb = $("#btnPruefeBezug");
+  if (pb) pb.onclick = () => {
+    const werte = sammelnBezug();
+    const r = bezugAbschliessen(stand, ui.materialId, werte);
+    stand = r.stand; save();
+    if (r.test.fertig) {
+      const m = FALL.materialien.find((x) => x.id === ui.materialId);
+      hinten("Stimmt. Einstandspreis " + formatEur(m.kette.einstandspreis, { withEuro: true }) + ".", "ok");
+      const i = FALL.materialien.findIndex((x) => x.id === ui.materialId);
+      if (i + 1 < FALL.materialien.length && !stand.bezug[FALL.materialien[i + 1].id].fertig) {
+        ui.materialId = FALL.materialien[i + 1].id;
+      }
+    } else if (r.test.fehlt.length) hinten("Es fehlen noch Zeilen. Füll die Kette vollständig.", "info");
+    else hinten("Da steckt ein Fehler. Prüfe besonders Skonto (vom Zielpreis, nicht vom Listenpreis) und wo die Spesen stehen.", "bad");
+    render();
+  };
+  const bh = $("#btnBezugWeiterHint");
+  if (bh) bh.onclick = () => { hinten("Erst alle vier Lieferungen zu Ende rechnen. Dann geht es weiter.", "info"); render(); };
+
+  // Arten DND
+  document.querySelectorAll("[data-beleg]").forEach((el) => {
+    el.onclick = () => { ui.belegWahl = el.dataset.beleg; render(); };
+    el.addEventListener("dragstart", (ev) => {
+      ev.dataTransfer.setData("text/plain", el.dataset.beleg);
+      ui.belegWahl = el.dataset.beleg;
+    });
+  });
+  document.querySelectorAll("[data-zone]").forEach((zone) => {
+    zone.addEventListener("dragover", (ev) => { ev.preventDefault(); zone.classList.add("ziel"); });
+    zone.addEventListener("dragleave", () => zone.classList.remove("ziel"));
+    zone.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      const id = ev.dataTransfer.getData("text/plain") || ui.belegWahl;
+      if (id) setzeZuordnung(id, zone.dataset.zone);
+    });
+    zone.addEventListener("click", () => {
+      if (ui.belegWahl) setzeZuordnung(ui.belegWahl, zone.dataset.zone);
+    });
+  });
+  function setzeZuordnung(id, zone) {
+    stand.arten.zuordnung = { ...stand.arten.zuordnung, [id]: zone };
+    ui.belegWahl = null;
+    save(); render();
+  }
+  document.querySelectorAll("[data-arten-phase]").forEach((b) => b.onclick = () => {
+    stand.arten.buebKosten = sammelnBueb();
+    ui.artenPhase = b.dataset.artenPhase;
+    ui.meldung = null;
+    save();
+    render();
+  });
+  const pa = $("#btnPruefeArten");
+  if (pa) pa.onclick = () => {
+    const r = artenAbschliessen(stand, { zuordnung: stand.arten.zuordnung || {}, buebKosten: sammelnBueb() });
+    stand = r.stand; save();
+    if (r.zuordnung.fertig && r.bueb.fertig) hinten("Der BÜB geht auf: 12 490 − 610 + 1 380 = 13 260.", "ok");
+    else if (!r.zuordnung.fertig) hinten("Die Zuordnung stimmt noch nicht. Die Spende ist betriebsfremd – nur Aufwand, keine Kosten.", "bad");
+    else {
+      ui.artenPhase = "bueb";
+      hinten("Schau in die Kostenspalte. AfA und Zinsen werden abgegrenzt, der Unternehmerlohn kommt hinzu, die Spende bleibt 0.", "bad");
+    }
+    render();
+  };
+  const ah = $("#btnArtenHint");
+  if (ah) ah.onclick = () => { hinten("Zuerst zuordnen und den BÜB prüfen. Dann geht es zu den Kostenstellen.", "info"); render(); };
+
+  // Stellen
+  document.querySelectorAll("[data-phase]").forEach((b) => b.onclick = () => { ui.stellenPhase = b.dataset.phase; ui.meldung = null; render(); });
+  document.querySelectorAll("[data-zeile]").forEach((b) => b.onclick = () => { ui.stellenZeile = b.dataset.zeile; ui.stellenPhase = "primaer"; render(); });
+  const aktivZeile = document.querySelector(".liste-zeile.on");
+  if (aktivZeile) aktivZeile.scrollIntoView({ block: "nearest" });
+  document.querySelectorAll("[data-umlage]").forEach((b) => b.onclick = () => { ui.umlageId = b.dataset.umlage; render(); });
+  document.querySelectorAll("[data-pct]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const row = FALL.bab.primaer.find((r) => r.kostenart_id === ui.stellenZeile);
+      const stellen = {};
+      document.querySelectorAll("[data-pct]").forEach((el) => { stellen[el.dataset.pct] = Number(el.value); });
+      stand.stellen.primaer = { ...stand.stellen.primaer, [row.kostenart_id]: { modus: "prozent", stellen } };
+      save();
+      // live update labels without full rerender of focus loss
+      const sum = prozenteSumme(stellen);
+      const euros = Math.abs(sum - 100) < 0.05 ? verteileProzent(cents(row.betrag), stellen) : null;
+      inp.parentElement.querySelector(".pct").innerHTML = Math.round(Number(inp.value)) + "&nbsp;%";
+      document.querySelectorAll("[data-pct]").forEach((el) => {
+        const e = el.parentElement.querySelector(".eur");
+        if (e) e.textContent = euros ? formatEur(fromCents(euros[el.dataset.pct] || 0)) : "—";
+      });
+      const sumEl = inp.closest(".card").querySelector("p[style*='font-weight:700']");
+      if (sumEl) {
+        sumEl.style.color = Math.abs(sum - 100) < 0.05 ? "var(--ok)" : "var(--bad)";
+        sumEl.textContent = "Summe " + Math.round(sum) + " %";
+      }
+    });
+  });
+  document.querySelectorAll("[data-upct]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const u = FALL.bab.umlagen.find((x) => x.von === ui.umlageId);
+      const stellen = {};
+      document.querySelectorAll("[data-upct]").forEach((el) => { stellen[el.dataset.upct] = Number(el.value); });
+      stand.stellen.umlagen = { ...stand.stellen.umlagen, [u.von]: { modus: "prozent", stellen } };
+      save();
+      const sum = prozenteSumme(stellen);
+      const euros = Math.abs(sum - 100) < 0.05 ? verteileProzent(cents(u.betrag), stellen) : null;
+      inp.parentElement.querySelector(".pct").innerHTML = Math.round(Number(inp.value)) + "&nbsp;%";
+      document.querySelectorAll("[data-upct]").forEach((el) => {
+        const e = el.parentElement.querySelector(".eur");
+        if (e) e.textContent = euros ? formatEur(fromCents(euros[el.dataset.upct] || 0)) : "—";
+      });
+    });
+  });
+  const vs = $("#btnVorschlag");
+  if (vs) vs.onclick = () => {
+    const loes = loesungStellen();
+    stand.stellen.primaer = { ...stand.stellen.primaer, [ui.stellenZeile]: loes.primaer[ui.stellenZeile] };
+    save(); render();
+  };
+  const zo = $("#btnZeileOk");
+  if (zo) zo.onclick = () => {
+    const row = FALL.bab.primaer.find((r) => r.kostenart_id === ui.stellenZeile);
+    const got = stand.stellen.primaer[row.kostenart_id];
+    if (!got) { hinten("Schieb die Anteile so, dass sie zusammen 100 Prozent ergeben – oder nimm den Vorschlag laut Schlüssel.", "info"); render(); return; }
+    if (got.modus === "prozent" && Math.abs(prozenteSumme(got.stellen) - 100) > 0.05) {
+      hinten("Die Prozente müssen zusammen 100 ergeben. Dann kann die Zeile übernommen werden.", "info"); render(); return;
+    }
+    hinten(row.bezeichnung + " ist übernommen.", "ok");
+    const i = FALL.bab.primaer.findIndex((r) => r.kostenart_id === row.kostenart_id);
+    if (i + 1 < FALL.bab.primaer.length) ui.stellenZeile = FALL.bab.primaer[i + 1].kostenart_id;
+    render();
+  };
+  const uv = $("#btnUmlageVorschlag");
+  if (uv) uv.onclick = () => {
+    const loes = loesungStellen();
+    stand.stellen.umlagen = { ...stand.stellen.umlagen, [ui.umlageId]: loes.umlagen[ui.umlageId] };
+    save(); render();
+  };
+  const uo = $("#btnUmlageOk");
+  if (uo) uo.onclick = () => {
+    const got = (stand.stellen.umlagen || {})[ui.umlageId];
+    if (!got || (got.modus === "prozent" && Math.abs(prozenteSumme(got.stellen) - 100) > 0.05)) {
+      hinten("Die Umlage muss zusammen 100 Prozent ergeben.", "info"); render(); return;
+    }
+    hinten("Umlage übernommen.", "ok");
+    const i = FALL.bab.umlagen.findIndex((x) => x.von === ui.umlageId);
+    if (i + 1 < FALL.bab.umlagen.length) ui.umlageId = FALL.bab.umlagen[i + 1].von;
+    else ui.stellenPhase = "saetze";
+    render();
+  };
+  const ps = $("#btnPruefeStellen");
+  if (ps) ps.onclick = () => {
+    stand.stellen.saetze = sammelnSaetze();
+    const r = stellenAbschliessen(stand, stand.stellen);
+    stand = r.stand; save();
+    if (r.test.fertig) hinten("Die Zuschlagssätze sind 20 %, 50 %, 20 % und 10 %. Weiter zu den Kostenträgern.", "ok");
+    else if (r.test.saetzeFalsch.length) hinten("Verteilung oder Umlage kann stimmen – prüfe noch die Zuschlagssätze: MGK / FM, FGK / FL, VwGK und VtGK / HK.", "bad");
+    else hinten("Die Verteilung trifft den Schlüssel noch nicht. Du kannst den Vorschlag laut Schlüssel nehmen und ihn anschauen.", "bad");
+    render();
+  };
+  const sh = $("#btnStellenHint");
+  if (sh) sh.onclick = () => { hinten("Erst verteilen, umlegen und die vier Zuschlagssätze prüfen. Dann geht es zu den Kostenträgern.", "info"); render(); };
+
+  document.querySelectorAll("[data-nvp]").forEach((inp) => {
+    inp.addEventListener("input", () => {
+      const id = inp.dataset.nvp;
+      stand.traeger[id] = { nvp: inp.value, fertig: parseBetrag(inp.value) != null };
+      save();
+      // rerender to update ampel live – keep focus
+      const pos = inp.selectionStart;
+      render();
+      const neu = document.querySelector(`[data-nvp="${id}"]`);
+      if (neu) { neu.focus(); try { neu.setSelectionRange(pos, pos); } catch {} }
+    });
+  });
+  const pe = $("#btnZumEnde");
+  if (pe) pe.onclick = () => {
+    const r = traegerAbschliessen(stand, sammelnPreise());
+    stand = r.stand; save();
+    stand.station = "ende";
+    save(); render();
+  };
+  const ph = $("#btnPreisHint");
+  if (ph) ph.onclick = () => { hinten("Für jedes der drei Gebäcke einen Nettoverkaufspreis eintragen. Dann siehst du das Betriebsergebnis.", "info"); render(); };
+
+  // Lehrer
+  const swf = $("#swFrei");
+  if (swf) swf.onclick = () => { stand.freiAlle = !stand.freiAlle; save(); render(); };
+  const swb = $("#swBeamer");
+  if (swb) swb.onclick = () => { stand.beamer = !stand.beamer; save(); render(); };
+  const bl = $("#btnLoesung");
+  if (bl) bl.onclick = () => { fuelleLoesung(); };
+  const br = $("#btnReset");
+  if (br) br.onclick = () => {
+    if (confirm("Stand auf diesem Gerät wirklich löschen?")) {
+      stand = loeschen();
+      ui = { ...ui, meldung: null, belegWahl: null };
+      render();
+    }
+  };
+}
+
+function fuelleLoesung() {
+  const st = stand.station;
+  if (st === "bezug") {
+    FALL.materialien.forEach((m) => {
+      const r = bezugAbschliessen(stand, m.id, loesungBezug(m.id));
+      stand = r.stand;
+    });
+    hinten("Musterlösung der Bezugskalkulation steht.", "ok");
+  } else if (st === "arten") {
+    const r = artenAbschliessen(stand, loesungArten());
+    stand = r.stand;
+    hinten("Musterlösung des BÜB steht.", "ok");
+  } else if (st === "stellen") {
+    const r = stellenAbschliessen(stand, { ...stand.stellen, ...loesungStellen() });
+    stand = r.stand;
+    hinten("Musterverteilung und Zuschlagssätze stehen.", "ok");
+  } else if (st === "traeger" || st === "ende") {
+    const r = traegerAbschliessen(stand, loesungPreise());
+    stand = r.stand;
+    hinten("Planpreise sind eingetragen.", "ok");
+  } else {
+    stand.stationFertig.start = true;
+    hinten("Übersicht ist frei. Wechsle in die gewünschte Station und zeige dort die Lösung.", "info");
+  }
+  save();
+  render();
+}
+
+export function vorbereiten(opts = {}) {
+  const { station = "start", loesung = false, lehrer = false, beamer = false, freiAlle = false, preise = null, reducedMotion = false } = opts;
+  if (opts.reset !== false) stand = loeschen();
+  stand.freiAlle = !!freiAlle || !!loesung;
+  stand.beamer = !!beamer;
+  if (reducedMotion) document.body.classList.add("reduced");
+  stand.stationFertig.start = true;
+  if (loesung) {
+    FALL.materialien.forEach((m) => { stand = bezugAbschliessen(stand, m.id, loesungBezug(m.id)).stand; });
+    stand = artenAbschliessen(stand, loesungArten()).stand;
+    stand = stellenAbschliessen(stand, loesungStellen()).stand;
+    stand = traegerAbschliessen(stand, preise || loesungPreise()).stand;
+  } else if (preise) {
+    stand.freiAlle = true;
+    stand = traegerAbschliessen(stand, preise).stand;
+  }
+  stand.station = station;
+  ui.ansicht = lehrer ? "lehrer" : "schueler";
+  ui.animSkip = true;
+  ui.meldung = null;
+  if (station === "stellen") ui.stellenPhase = opts.phase || "primaer";
+  if (station === "arten") ui.artenPhase = opts.phase || (loesung ? "bueb" : "zuordnung");
+  if (opts.stellenZeile) ui.stellenZeile = opts.stellenZeile;
+  if (opts.materialId) ui.materialId = opts.materialId;
+  save();
+  render();
+  return stand;
+}
+
+window.__kostenstrom = { vorbereiten, render, get stand() { return stand; }, FALL };
+if (reduced) document.body.classList.add("reduced");
+if (!stand.station) stand.station = "start";
+render();
