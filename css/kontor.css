@@ -315,7 +315,9 @@ main.inhalt{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 
 
 /* Bezug: Rechnung links, Kette rechts, Aktionen unten. Am Handy Rechnung einklappbar oben. */
-.bezug-layout{display:grid;grid-template-columns:1.08fr .92fr;grid-template-areas:"beleg kette" "aktion aktion";gap:10px;align-items:stretch}
+.bezug-layout{display:grid;grid-template-columns:1.08fr .92fr;grid-template-areas:"beleg kette" "aktion aktion";gap:10px;align-items:start}
+.bezug-layout .kette{align-self:start}
+.meldung:empty{display:none}
 @media (min-width:901px){
   .bezug-layout{max-height:calc(100dvh - 208px);grid-template-rows:minmax(0,1fr) auto}
   .bezug-layout .beleg-spalte{min-height:0;overflow:hidden;display:flex;flex-direction:column}

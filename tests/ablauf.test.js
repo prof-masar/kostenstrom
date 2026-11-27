@@ -4,6 +4,9 @@ import {
   leererStand,
   istFreigegeben,
   sperrGrund,
+  hinweisStationOffen,
+  offeneMaterialien,
+  ersteBlockierendeStation,
   bezugAbschliessen,
   loesungBezug,
   loesungArten,
@@ -185,3 +188,47 @@ describe("Werte bleiben nach dem Prüfen stehen", () => {
     assert.equal(g.stationFertig.traeger, true);
   });
 });
+
+describe("Sperrhinweise bleiben bei der aktuellen Arbeit", () => {
+  it("nennt offene Lieferungen, nicht eine spätere Station", () => {
+    let s = leererStand();
+    s.stationFertig.start = true;
+    s.station = "bezug";
+    assert.equal(ersteBlockierendeStation(s, "arten"), "bezug");
+    assert.equal(ersteBlockierendeStation(s, "stellen"), "bezug");
+    const text = sperrGrund(s, "stellen");
+    assert.ok(text.includes("Noch offen"));
+    assert.ok(text.includes("Weizenmehl"));
+    assert.equal(text.includes("Kostenarten"), false);
+    assert.equal(text.includes("Lehrkraft"), false);
+    assert.equal(hinweisStationOffen(s, "bezug"), text);
+  });
+
+  it("streicht erledigte Lieferungen aus dem Hinweis", () => {
+    let s = leererStand();
+    s.stationFertig.start = true;
+    s = bezugAbschliessen(s, "weizenmehl", loesungBezug("weizenmehl")).stand;
+    const text = hinweisStationOffen(s, "bezug");
+    assert.ok(text.startsWith("Noch offen:"));
+    assert.equal(text.includes("Weizenmehl"), false);
+    assert.ok(text.includes("Roggenmehl"));
+    assert.ok(text.includes("Butter"));
+    const namen = offeneMaterialien(s).map((m) => m.name);
+    assert.equal(namen.includes("Weizenmehl Type 700"), false);
+    assert.ok(namen.length === 3);
+  });
+
+  it("spricht von den Kostenarten erst, wenn die Bezugskalkulation fertig ist", () => {
+    let s = leererStand();
+    s.stationFertig.start = true;
+    for (const m of FALL.materialien) s = bezugAbschliessen(s, m.id, loesungBezug(m.id)).stand;
+    assert.equal(istFreigegeben(s, "arten"), true);
+    assert.equal(sperrGrund(s, "arten"), null);
+    const text = sperrGrund(s, "stellen");
+    assert.ok(text.includes("BÜB") || text.includes("Belege"));
+    assert.equal(text.includes("Noch offen"), false);
+    assert.equal(ersteBlockierendeStation(s, "stellen"), "arten");
+    assert.equal(ersteBlockierendeStation(s, "traeger"), "arten");
+  });
+});
+

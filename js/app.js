@@ -7,7 +7,7 @@ import { bindeZug, formatZugWert } from "./zug.js";
 import {
   STATIONEN, STATION_TITEL, HAUPTSTELLEN, STELLEN_ALLE, HILFSSTELLEN,
   laden, speichern, loeschen,
-  istFreigegeben, sperrGrund,
+  istFreigegeben, sperrGrund, hinweisStationOffen, offeneMaterialien,
   bezugAbschliessen, loesungBezug, pruefeBezug, naechstesOffenesMaterial,
   artenAbschliessen, loesungArten, ART_SOLL,
   stellenAbschliessen, loesungStellen, pruefeStellen,
@@ -217,7 +217,7 @@ function renderBezug() {
     const aktiv = ui.aktivesFeld === k ? " feld-aktiv" : "";
     return `<tr class="${aktiv.trim()}"><td>${lab}</td><td class="r"><span class="feld-wrap"><input inputmode="decimal" class="${cls}" data-feld="${k}" value="${show}" aria-label="${lab}">${haken}</span></td></tr>`;
   }).join("");
-  const meldung = ui.meldung ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
+  const meldung = ui.meldung && String(ui.meldung.text || "").trim() ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
   const fertigAlle = FALL.materialien.every((x) => stand.bezug[x.id].fertig);
   const naechste = naechstesOffenesMaterial(stand, m.id);
   const weiterBtn = fertigAlle
@@ -294,7 +294,7 @@ function renderArten() {
       <td class="r"><span class="feld-wrap"><input inputmode="decimal" class="${cls}" data-bueb="${r.kostenart_id}" value="${show}" aria-label="Kosten ${r.bezeichnung}">${haken}</span></td>
     </tr>`;
   }).join("");
-  const meldung = ui.meldung ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
+  const meldung = ui.meldung && String(ui.meldung.text || "").trim() ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
   const phase = ui.artenPhase || "zuordnung";
   const buebSum = FALL.kostenartenrechnung.bueb.reduce((s, r) => ({
     aufwand: s.aufwand + r.aufwand,
@@ -471,7 +471,7 @@ function renderStellen() {
       ${stand.stellen.fertig ? `<div class="stempel-stimmt${ui.spieleOk ? " anim" : " ruhe"}" aria-hidden="true">Stimmt</div>` : ""}
     </div>`;
   }
-  const meldung = ui.meldung ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
+  const meldung = ui.meldung && String(ui.meldung.text || "").trim() ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
   return `<main class="inhalt">
     <h2 style="font-family:'Playfair Local',Georgia,serif;margin:8px 0 4px">Kostenstellenrechnung</h2>
     <p class="muted">${FALL.ui_texte.stellen}</p>
@@ -854,7 +854,7 @@ function bind() {
     render();
   };
   const bh = $("#btnBezugWeiterHint");
-  if (bh) bh.onclick = () => { hinten("Erst alle vier Lieferungen zu Ende rechnen. Dann geht es weiter.", "info"); render(); };
+  if (bh) bh.onclick = () => { hinten(hinweisStationOffen(stand, "bezug"), "info"); render(); };
 
   // Arten DND
   document.querySelectorAll("[data-beleg]").forEach((el) => {
@@ -926,7 +926,7 @@ function bind() {
     }
   };
   const ah = $("#btnArtenHint");
-  if (ah) ah.onclick = () => { hinten("Zuerst zuordnen und den BÜB prüfen. Dann geht es zu den Kostenstellen.", "info"); render(); };
+  if (ah) ah.onclick = () => { hinten(hinweisStationOffen(stand, "arten"), "info"); render(); };
 
   // Stellen
   document.querySelectorAll("[data-phase]").forEach((b) => b.onclick = () => { ui.stellenPhase = b.dataset.phase; ui.meldung = null; render(); });
@@ -1029,7 +1029,7 @@ function bind() {
     }
   };
   const sh = $("#btnStellenHint");
-  if (sh) sh.onclick = () => { hinten("Erst verteilen, umlegen und die vier Zuschlagssätze prüfen. Dann geht es zu den Kostenträgern.", "info"); render(); };
+  if (sh) sh.onclick = () => { hinten(hinweisStationOffen(stand, "stellen"), "info"); render(); };
 
   document.querySelectorAll("[data-nvp]").forEach((inp) => {
     inp.addEventListener("input", () => {
@@ -1051,7 +1051,7 @@ function bind() {
     save(); render();
   };
   const ph = $("#btnPreisHint");
-  if (ph) ph.onclick = () => { hinten("Für jedes der drei Gebäcke einen Nettoverkaufspreis eintragen. Dann siehst du das Betriebsergebnis.", "info"); render(); };
+  if (ph) ph.onclick = () => { hinten(hinweisStationOffen(stand, "traeger"), "info"); render(); };
 
   // Lehrer
   const swf = $("#swFrei");
@@ -1129,7 +1129,7 @@ export function vorbereiten(opts = {}) {
   return stand;
 }
 
-window.__kostenstrom = { vorbereiten, render, get stand() { return stand; }, FALL, loesungBezug, loesungArten, loesungStellen, loesungPreise, ART_SOLL, naechstesOffenesMaterial, bewerteZug, belegeBezug, belegeArten, pruefeBelegsummen };
+window.__kostenstrom = { vorbereiten, render, get stand() { return stand; }, FALL, loesungBezug, loesungArten, loesungStellen, loesungPreise, ART_SOLL, naechstesOffenesMaterial, bewerteZug, belegeBezug, belegeArten, pruefeBelegsummen, sperrGrund, hinweisStationOffen, offeneMaterialien };
 if (reduced) document.body.classList.add("reduced");
 if (!stand.station) stand.station = "start";
 render();

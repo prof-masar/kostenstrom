@@ -93,11 +93,38 @@ export function istFreigegeben(stand, id) {
   return !!stand.stationFertig[vorher];
 }
 
+/** Erste Station vor dem Ziel, die noch nicht abgeschlossen ist. */
+export function ersteBlockierendeStation(stand, zielId) {
+  if (istFreigegeben(stand, zielId)) return null;
+  const i = stationIndex(zielId);
+  for (let k = 0; k < i; k++) {
+    const id = STATIONEN[k];
+    if (!stand.stationFertig[id]) return id;
+  }
+  return STATIONEN[Math.max(0, i - 1)] || null;
+}
+
+export function offeneMaterialien(stand) {
+  return FALL.materialien.filter((m) => !stand.bezug[m.id]?.fertig);
+}
+
+/** Hinweis zur Arbeit, die jetzt noch offen ist – nie zu einer späteren Station. */
+export function hinweisStationOffen(stand, station) {
+  if (station === "start") return "Zuerst den Überblick ansehen. Dann startet die Bezugskalkulation.";
+  if (station === "bezug") {
+    const offen = offeneMaterialien(stand).map((m) => m.name);
+    if (offen.length) return `Noch offen: ${offen.join(", ")}. Prüfe zuerst alle vier Lieferungen.`;
+    return "Prüfe zuerst alle vier Lieferungen der Bezugskalkulation.";
+  }
+  if (station === "arten") return "Zuerst die Belege zuordnen und den BÜB prüfen.";
+  if (station === "stellen") return "Zuerst verteilen, umlegen und die vier Zuschlagssätze prüfen.";
+  if (station === "traeger") return "Zuerst für jedes der drei Gebäcke einen Nettoverkaufspreis eintragen.";
+  return `Zuerst ${STATION_TITEL[station] || station} abschließen.`;
+}
+
 export function sperrGrund(stand, id) {
   if (istFreigegeben(stand, id)) return null;
-  const i = stationIndex(id);
-  const vorher = STATIONEN[i - 1];
-  return `Zuerst ${STATION_TITEL[vorher]} abschließen. Die Lehrkraft kann alle Stationen freischalten.`;
+  return hinweisStationOffen(stand, ersteBlockierendeStation(stand, id));
 }
 
 export function sterneAbziehen(stand, station, schritt, falscherSchluessel) {

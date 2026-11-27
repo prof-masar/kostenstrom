@@ -33,6 +33,37 @@ def alle_ausgefuellt(page, attr):
 
 
 
+
+def pruefe_sperrhinweis(page, label):
+    """Gesperrte Pillen und voreiliges Weiter zeigen nur den Hinweis der aktuellen Station."""
+    page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', reset: true, materialId: 'weizenmehl' })")
+    page.wait_for_timeout(200)
+    # Stellen-Pille in der Kopfzeile, obwohl Bezug noch offen ist
+    page.locator("header .pills [data-go='stellen']").click()
+    page.wait_for_timeout(150)
+    assert page.locator("h2").first.inner_text().startswith("Bezug"), f"{label}: Station nach Klick auf Stellen verlassen"
+    mel = page.locator(".meldung").all_inner_texts()
+    text = " ".join(mel)
+    assert "Noch offen" in text, f"{label}: fehlender Liefer-Hinweis nach Stellen-Pille: {text!r}"
+    assert "Kostenarten" not in text, f"{label}: fremder Sperrtext nach Stellen-Pille: {text!r}"
+    assert "Lehrkraft" not in text, f"{label}: Lehrkraft-Hinweis in der Bezugskette: {text!r}"
+    # Fortschrittsleiste Arten
+    page.locator(".station-fortschritt [data-go='arten']").click()
+    page.wait_for_timeout(150)
+    text = " ".join(page.locator(".meldung").all_inner_texts())
+    assert "Noch offen" in text and "Kostenstellen" not in text
+    # Weiter, obwohl Lieferungen offen sind
+    page.locator("#btnBezugWeiterHint").click()
+    page.wait_for_timeout(150)
+    text = " ".join(page.locator(".meldung").all_inner_texts())
+    assert "Noch offen" in text, f"{label}: Weiter-Hinweis fehlt: {text!r}"
+    assert "Weizenmehl" in text or "Roggenmehl" in text
+    # leere Kästen
+    leer = page.evaluate("""() => [...document.querySelectorAll('.meldung, .card.seite')].filter((el) => !el.textContent.trim()).length""")
+    assert leer == 0, f"{label}: {leer} leere Kästen"
+    print(f"  {label}: Sperrhinweis bleibt bei der Bezugskalkulation")
+
+
 def pruefe_belege(page, label):
     """Rechnung sichtbar, Betrag fliegt in das aktive Feld, USt nicht ziehbar."""
     page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', reset: true, materialId: 'weizenmehl' })")
@@ -245,6 +276,7 @@ def main():
                 page.evaluate("() => document.fonts.ready")
                 page.wait_for_timeout(150)
                 try:
+                    pruefe_sperrhinweis(page, "sperr-"+label)
                     pruefe_belege(page, "beleg-"+label)
                     durchlauf(page, label, shots=shots)
                 except Exception as e:
