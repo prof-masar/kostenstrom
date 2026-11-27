@@ -1,5 +1,5 @@
 /** "="-Felder der Kette: Quelle prüfen und Ergebnis rechnen. Kein Tracking. */
-import { parseBetrag, gleicheCents, cents, fromCents } from "./format.js";
+import { parseBetrag, gleicheCents, cents, fromCents, formatEur } from "./format.js";
 import { bezugskette } from "./kalkulation.js";
 import { FALL } from "./daten.js";
 
@@ -130,6 +130,14 @@ export function gleichBuebErgebnis(zeile) {
       { art: "zelle", id: "plus" },
     ],
   };
+}
+
+
+/** Während des Zählens nur ganze Euro, Cent erst mit dem Endwert. */
+export function formatZaehlSchritt(aktuellCents, endeCents, fertig = false) {
+  if (fertig) return formatEur(fromCents(endeCents));
+  const euro = Math.round(Number(aktuellCents) / 100);
+  return formatEur(euro, { minDecimals: 0, maxDecimals: 0 });
 }
 
 export { fromCents };

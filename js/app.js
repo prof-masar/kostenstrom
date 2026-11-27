@@ -16,6 +16,7 @@ import {
 } from "./stand.js";
 import {
   istGleichFeld, pruefeGleichFeld, sollKetteMaterial, gleichBuebErgebnis,
+  formatZaehlSchritt,
 } from "./gleich.js";
 
 const STELLEN_NAME = {
@@ -225,10 +226,10 @@ function renderBezug() {
     const labHtml = (lab.startsWith("=") || lab.startsWith("−") || lab.startsWith("+"))
       ? `<span class="${lab.startsWith("=") ? "gleich-label" : "rechenzeichen"}">${lab}</span>`
       : lab;
-    const ro = istGleich
-      ? `readonly inputmode="none" autocomplete="off" aria-keyshortcuts="Enter Space" aria-description="Tippe oder drücke Eingabe: Das Feld rechnet."`
-      : `inputmode="decimal"`;
-    return `<tr class="${klassen}" data-kette-zeile="${k}"><td>${labHtml}</td><td class="r"><span class="feld-wrap"><input ${ro} class="${cls}" data-feld="${k}" value="${show}" aria-label="${lab}">${haken}</span></td></tr>`;
+    const gleichBtn = istGleich
+      ? `<button type="button" class="btn-gleich" data-gleich-btn="${k}" aria-label="${lab} rechnen">=</button>`
+      : "";
+    return `<tr class="${klassen}" data-kette-zeile="${k}"><td>${labHtml}</td><td class="r"><span class="feld-wrap"><input inputmode="decimal" class="${cls}" data-feld="${k}" value="${show}" aria-label="${lab}">${gleichBtn}${haken}</span></td></tr>`;
   }).join("");
   const meldung = ui.meldung && String(ui.meldung.text || "").trim() ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
   const fertigAlle = FALL.materialien.every((x) => stand.bezug[x.id].fertig);
@@ -248,7 +249,7 @@ function renderBezug() {
   const belegeHtml = renderBelegStapel(pack.docs, { klappTitel, offen: true });
   return `<main class="inhalt">
     <h2 style="font-family:'Playfair Local',Georgia,serif;margin:8px 0 2px">Bezugskalkulation</h2>
-    <p class="muted bezug-intro">Goldene Beträge auf der Rechnung tippen oder in das aktive Feld ziehen. Eintippen geht auch. Tippe auf ein =-Feld: Es rechnet für dich. Endzeile: <strong>Einstandspreis</strong>.</p>
+    <p class="muted bezug-intro">Goldene Beträge auf der Rechnung tippen oder in das aktive Feld ziehen. Eintippen geht auch. Rechne selbst oder tippe auf =. Endzeile: <strong>Einstandspreis</strong>.</p>
     <div class="pills" style="margin:6px 0">${tabs}</div>
     <div class="bezug-layout">
       <div class="beleg-spalte">
@@ -304,7 +305,7 @@ function renderArten() {
       <td class="r" data-gleich-zelle="aufwand">${formatEur(r.aufwand)}</td>
       <td class="r col-pm" data-gleich-zelle="minus">${formatEur(r.abgrenzung_minus)}</td>
       <td class="r col-pm" data-gleich-zelle="plus">${formatEur(r.abgrenzung_plus)}</td>
-      <td class="r"><span class="feld-wrap"><input readonly inputmode="none" autocomplete="off" class="${cls}" data-bueb="${r.kostenart_id}" data-gleich="bueb" value="${show}" aria-label="Kosten ${r.bezeichnung}" aria-keyshortcuts="Enter Space" aria-description="Tippe oder drücke Eingabe: Die Kostenspalte rechnet.">${haken}</span></td>
+      <td class="r"><span class="feld-wrap"><input inputmode="decimal" class="${cls}" data-bueb="${r.kostenart_id}" data-gleich="bueb" value="${show}" aria-label="Kosten ${r.bezeichnung}"><button type="button" class="btn-gleich" data-gleich-bueb-btn="${r.kostenart_id}" aria-label="Kosten ${r.bezeichnung} rechnen">=</button>${haken}</span></td>
     </tr>`;
   }).join("");
   const meldung = ui.meldung && String(ui.meldung.text || "").trim() ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
@@ -349,7 +350,7 @@ function renderArten() {
       <div class="arbeitskopf">
         <div>
           <h3>Betriebsüberleitungsbogen – Kostenspalte</h3>
-          <p class="muted" style="font-size:12.5px;margin:0">Betrag vom Beleg in die Kostenspalte ziehen. Tippe auf die Kostenspalte: Sie rechnet Aufwand minus und plus Abgrenzung. Ziel: ${formatEur(FALL.summen.selbstkosten, { withEuro: true })}.</p>
+          <p class="muted" style="font-size:12.5px;margin:0">Betrag vom Beleg in die Kostenspalte ziehen oder eintippen. Rechne selbst oder tippe auf =. Ziel: ${formatEur(FALL.summen.selbstkosten, { withEuro: true })}.</p>
         </div>
       </div>
       <div style="overflow:auto">
@@ -721,15 +722,16 @@ function schreibeErgebnis(inp, vonCents, nachCents, dann) {
   const von = Number(vonCents) || 0;
   const nach = Number(nachCents);
   const dauer = GLEICH_ANIM.zaehlMs;
-  inp.value = formatEur(fromCents(von));
+  inp.value = formatZaehlSchritt(von, nach, false);
   const start = performance.now();
   const tick = (t) => {
     if (!gleichLauf) { fertig(); return; }
     const p = Math.min(1, (t - start) / dauer);
     const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-    inp.value = formatEur(fromCents(Math.round(von + (nach - von) * eased)));
-    if (p < 1) gleichLauf.raf = requestAnimationFrame(tick);
-    else fertig();
+    if (p >= 1) { fertig(); return; }
+    const jetzt = Math.round(von + (nach - von) * eased);
+    inp.value = formatZaehlSchritt(jetzt, nach, false);
+    gleichLauf.raf = requestAnimationFrame(tick);
   };
   gleichLauf.raf = requestAnimationFrame(tick);
 }
@@ -822,41 +824,32 @@ function starteGleichBueb(kostenartId) {
 }
 
 function bindeGleichFelder() {
-  document.querySelectorAll("input[data-feld]").forEach((inp) => {
-    if (!istGleichFeld(inp.dataset.feld)) return;
-    inp.addEventListener("pointerdown", (ev) => {
-      if (ev.pointerType === "mouse" && ev.button !== 0) return;
+  document.querySelectorAll("[data-gleich-btn]").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
-      inp.focus({ preventScroll: true });
-      starteGleichKette(inp.dataset.feld);
+      starteGleichKette(btn.dataset.gleichBtn);
     });
+  });
+  document.querySelectorAll("[data-gleich-bueb-btn]").forEach((btn) => {
+    btn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      starteGleichBueb(btn.dataset.gleichBuebBtn);
+    });
+  });
+  document.querySelectorAll("input[data-feld]").forEach((inp) => {
+    if (!istGleichFeld(inp.dataset.feld)) return;
     inp.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter" || ev.key === " ") {
+      if (ev.key === "Enter") {
         ev.preventDefault();
         starteGleichKette(inp.dataset.feld);
       }
     });
   });
-  document.querySelectorAll("tr.gleich-zeile[data-kette-zeile]").forEach((tr) => {
-    tr.addEventListener("pointerdown", (ev) => {
-      if (ev.target.closest("input")) return;
-      const inp = tr.querySelector("input[data-feld]");
-      if (!inp) return;
-      ev.preventDefault();
-      starteGleichKette(inp.dataset.feld);
-    });
-  });
   document.querySelectorAll("input[data-gleich='bueb']").forEach((inp) => {
-    inp.addEventListener("pointerdown", (ev) => {
-      if (ev.pointerType === "mouse" && ev.button !== 0) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      inp.focus({ preventScroll: true });
-      starteGleichBueb(inp.dataset.bueb);
-    });
     inp.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter" || ev.key === " ") {
+      if (ev.key === "Enter") {
         ev.preventDefault();
         starteGleichBueb(inp.dataset.bueb);
       }

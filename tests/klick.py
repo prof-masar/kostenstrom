@@ -55,7 +55,7 @@ def fuelle_kette(page, werte, reduced=True):
             continue
         page.locator(f"input[data-feld='{k}']").fill(fmt(v))
     for k in GLEICH_FELDER:
-        page.locator(f"input[data-feld='{k}']").click()
+        page.locator(f"button[data-gleich-btn='{k}']").click()
         page.wait_for_timeout(40 if reduced else 1500)
     if reduced:
         setze_reduced(page, False)
@@ -66,37 +66,39 @@ def fuelle_bueb(page, reduced=True):
         setze_reduced(page, True)
     ids = page.evaluate("() => [...document.querySelectorAll('input[data-bueb]')].map((el) => el.dataset.bueb)")
     for kid in ids:
-        page.locator(f"input[data-bueb='{kid}']").click()
+        page.locator(f"button[data-gleich-bueb-btn='{kid}']").click()
         page.wait_for_timeout(40 if reduced else 1500)
     if reduced:
         setze_reduced(page, False)
 
 
 def pruefe_gleich(page, label):
-    """=-Feld rechnet nur bei richtigen Quellen, speichert den Wert, ohne Tastaturattribut."""
+    """=-Knopf rechnet nur bei richtigen Quellen; das Feld selbst bleibt eintippbar."""
     page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', reset: true, materialId: 'weizenmehl', reducedMotion: true })")
     page.wait_for_timeout(150)
     ziel = page.locator("input[data-feld='zielpreis']")
-    assert ziel.get_attribute("readonly") is not None, f"{label}: Zielpreis nicht readonly"
-    assert (ziel.get_attribute("inputmode") or "") == "none", f"{label}: inputmode nicht none"
-    # Ohne Quellen: Hinweis, Feld bleibt leer
+    assert ziel.get_attribute("readonly") is None, f"{label}: Zielpreis sollte eintippbar sein"
+    assert page.locator("button[data-gleich-btn='zielpreis']").count() == 1, f"{label}: =-Knopf am Zielpreis fehlt"
+    # Klick ins Feld rechnet nicht
     ziel.click()
+    page.wait_for_timeout(120)
+    assert ziel.input_value().strip() == "", f"{label}: Feldklick hat den Zielpreis gefüllt"
+    # Ohne Quellen: Hinweis, Feld bleibt leer
+    page.locator("button[data-gleich-btn='zielpreis']").click()
     page.wait_for_timeout(200)
     assert ziel.input_value().strip() == "", f"{label}: Zielpreis füllte sich ohne Quellen"
     text = " ".join(page.locator(".meldung").all_inner_texts())
     assert "Zuerst" in text, f"{label}: kein Quellen-Hinweis: {text!r}"
-    assert page.locator("tr[data-kette-zeile='rabattierter_preis']").count() >= 1
     # Quellen bis Fakturenspesen, rabattierter Preis zuerst rechnen
     werte = page.evaluate("() => window.__kostenstrom.loesungBezug('weizenmehl')")
     for k in ("listeneinkaufspreis", "rabatt", "fakturenspesen"):
         page.locator(f"input[data-feld='{k}']").fill(fmt(werte[k]))
-    page.locator("input[data-feld='rabattierter_preis']").click()
+    page.locator("button[data-gleich-btn='rabattierter_preis']").click()
     page.wait_for_timeout(80)
     assert "1296" in norm(page.locator("input[data-feld='rabattierter_preis']").input_value()), f"{label}: rabattierter Preis nicht gerechnet"
-    page.locator("input[data-feld='zielpreis']").click()
+    page.locator("button[data-gleich-btn='zielpreis']").click()
     page.wait_for_timeout(80)
     assert "1350" in norm(page.locator("input[data-feld='zielpreis']").input_value()), f"{label}: Zielpreis nicht gerechnet"
-    # Speicherung
     gespeichert = page.evaluate("() => window.__kostenstrom.stand.bezug.weizenmehl.werte.zielpreis")
     assert gespeichert not in (None, ""), f"{label}: Zielpreis nicht gespeichert"
     # Enter füllt den Kassapreis
@@ -105,14 +107,17 @@ def pruefe_gleich(page, label):
     page.locator("input[data-feld='kassapreis']").press("Enter")
     page.wait_for_timeout(80)
     assert "1323" in norm(page.locator("input[data-feld='kassapreis']").input_value()), f"{label}: Kassapreis per Enter nicht gerechnet"
-    # BÜB: eine Zeile per Tipp
+    # BÜB: =-Knopf füllt die Kostenspalte, Klick ins Feld nicht
     page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'arten', reset: false, phase: 'bueb', reducedMotion: true, freiAlle: true })")
     page.wait_for_timeout(150)
     first = page.locator("input[data-bueb]").first
     first.click()
     page.wait_for_timeout(80)
+    assert first.input_value().strip() == "", f"{label}: BÜB-Feldklick hat schon gerechnet"
+    page.locator("button[data-gleich-bueb-btn]").first.click()
+    page.wait_for_timeout(80)
     assert first.input_value().strip() != "", f"{label}: BÜB-Kostenspalte blieb leer"
-    print(f"  {label}: =-Felder rechnen, speichern und bleiben ohne Tastatur")
+    print(f"  {label}: =-Knopf rechnet, Felder bleiben eintippbar")
 
 
 def pruefe_sperrhinweis(page, label):

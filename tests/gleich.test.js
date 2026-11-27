@@ -8,6 +8,7 @@ import {
   sollKetteMaterial,
   gleichBuebErgebnis,
   gleichSchritte,
+  formatZaehlSchritt,
 } from "../js/gleich.js";
 import { pruefeBezug, loesungBezug, bezugAbschliessen, leererStand, FALL } from "../js/stand.js";
 
@@ -105,6 +106,21 @@ describe("=-Felder der Bezugskette", () => {
     const rabatt = pruefeGleichFeld(voll, "rabattierter_preis", soll);
     assert.equal(fromCents(rabatt.startCents), 1440);
     assert.equal(fromCents(rabatt.ergebnis), 1296);
+  });
+
+
+  it("zeigt beim Zählen nur ganze Euro, Cent erst am Endwert", () => {
+    const mittePlus = formatZaehlSchritt(132114, 135000, false);
+    assert.equal(mittePlus.includes(","), false);
+    assert.ok(mittePlus.includes("321"));
+    assert.equal(formatZaehlSchritt(135000, 135000, true), "1\u202f350,00");
+    const mitteMinus = formatZaehlSchritt(132814, 132300, false);
+    assert.equal(mitteMinus.includes(","), false);
+    assert.ok(mitteMinus.includes("328"));
+    assert.equal(formatZaehlSchritt(132300, 132300, true), "1\u202f323,00");
+    const start = formatZaehlSchritt(129600, 135000, false);
+    assert.equal(start.includes(","), false);
+    assert.ok(start.includes("296"));
   });
 
   it("legt die Aufleuchtschritte vom Betrag über das Rechenzeichen zum zweiten Betrag", () => {

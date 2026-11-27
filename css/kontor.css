@@ -539,10 +539,20 @@ tr.feld-aktiv input{border-color:var(--accent)}
 
 
 /* =-Felder: einmal kurz gold aufleuchten, keine Daueranimation */
-.kette-tbl input[readonly]{
-  background:#fff;color:inherit;cursor:pointer;opacity:1;
-  -webkit-user-select:none;user-select:none;
-  -webkit-tap-highlight-color:transparent;caret-color:transparent;
+.btn-gleich{
+  flex:0 0 auto;width:1.65rem;height:1.65rem;padding:0;
+  border:1.5px solid var(--gold);border-radius:8px;
+  background:#FFFDF8;color:var(--gold-dark);
+  font-weight:700;font-size:15px;line-height:1;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.btn-gleich:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(201,162,74,.35)}
+.gleich-zeile .kette-tbl input, .kette-tbl .gleich-zeile input{width:6.2rem}
+.bezug-kette .kette-kompakt .gleich-zeile input{width:6.2rem}
+.arten-bueb-layout .bueb-tbl .feld-wrap .btn-gleich{width:1.45rem;height:1.45rem;font-size:13px;border-radius:6px}
+@media (max-width:600px){
+  .btn-gleich{width:1.7rem;height:1.7rem}
+  .bueb-tbl .btn-gleich{width:1.5rem;height:1.5rem}
 }
 .rechenzeichen,.gleich-label{display:inline-block;border-radius:6px;padding:1px 4px;margin:-1px -4px}
 .gold-leuchten{
