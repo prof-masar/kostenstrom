@@ -708,3 +708,44 @@ body.reduced .gold-leuchten,body.reduced tr.gold-leuchten td,body.reduced tr.que
   .rechnung.stil-atelier .rg-wort{font-size:16px;letter-spacing:.14em}
   .zug-einstand{font-size:15px}
 }
+
+/* Laptop: schmalere Rechnung (A4-Proportion), Kette bekommt den Platz. Handy unverändert. */
+@media (min-width:901px){
+  .bezug-layout{grid-template-columns:minmax(0,540px) minmax(0,1fr)}
+  .bezug-layout .beleg-spalte{max-width:540px}
+  .bezug-layout .rechnung{font-size:13.2px}
+  .bezug-layout .rechnung.sped{font-size:12.7px}
+  .bezug-layout .rg-partei,
+  .bezug-layout .rg-meta,
+  .bezug-layout .rg-zahlung,
+  .bezug-layout .rg-leistung,
+  .bezug-layout .rg-wort2,
+  .bezug-layout .rg-einstand-k,
+  .bezug-layout .rechnung.stil-sennerei .rg-partei,
+  .bezug-layout .rechnung.stil-sennerei .rg-meta-light,
+  .bezug-layout .rechnung.stil-korn .rg-ort,
+  .bezug-layout .rechnung.stil-atelier .rg-wort2{font-size:12.7px}
+  .bezug-layout .rg-rolle,
+  .bezug-layout .rg-pos th,
+  .bezug-layout .rg-fuss{font-size:10.4px}
+  .bezug-layout .rg-iban,
+  .bezug-layout .rg-adr,
+  .bezug-layout .rg-badge{font-size:11.5px}
+  .bezug-layout .rg-titel{font-size:19.6px}
+  .bezug-layout .rg-marke{width:44px;height:44px}
+  .bezug-layout .zug-einstand{font-size:18.4px}
+  .bezug-layout .rechnung .rg-pos th:nth-child(2),
+  .bezug-layout .rechnung .rg-pos th:nth-child(3){width:4.5rem}
+  .bezug-layout .rechnung .rg-pos th:nth-child(4),
+  .bezug-layout .rechnung .rg-sum td.r{width:7.2rem}
+  .bezug-layout .rechnung.stil-muehle{padding:12px 14px 10px}
+  .bezug-layout .rechnung.stil-muehle .rg-wort{font-size:25.3px}
+  .bezug-layout .rechnung.stil-muehle .rg-wort2{font-size:15px}
+  .bezug-layout .rechnung.stil-muehle .rg-titel{font-size:23px}
+  .bezug-layout .rechnung.stil-sennerei .rg-wort{font-size:17.3px}
+  .bezug-layout .rechnung.stil-sennerei .rg-titel{font-size:18.4px}
+  .bezug-layout .rechnung.stil-korn{padding:14px 16px 10px}
+  .bezug-layout .rechnung.stil-korn .rg-wort{font-size:27.6px}
+  .bezug-layout .rechnung.stil-atelier .rg-wort,
+  .bezug-layout .rechnung.stil-atelier .rg-titel{font-size:20.7px}
+}
