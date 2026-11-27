@@ -51,6 +51,7 @@ export function leererStand() {
     sterne: { start: 3, bezug: 3, arten: 3, stellen: 3, traeger: 3, ende: 3 },
     xp: 0,
     stationFertig: { start: false, bezug: false, arten: false, stellen: false, traeger: false, ende: false },
+    bezugMaterial: FALL.materialien[0].id,
   };
 }
 
@@ -128,6 +129,18 @@ export function sollKette(material) {
     skontoProzent: material.skonto_prozent,
     eigene: material.eigene_bezugsspesen,
   });
+}
+
+
+/** Nächste Lieferung, die noch nicht stimmt; nach nachId weiterzählen, sonst von vorn. */
+export function naechstesOffenesMaterial(stand, nachId = null) {
+  const list = FALL.materialien;
+  const start = nachId ? list.findIndex((m) => m.id === nachId) + 1 : 0;
+  for (let i = 0; i < list.length; i++) {
+    const m = list[(start + i) % list.length];
+    if (m && !stand.bezug[m.id]?.fertig) return m;
+  }
+  return null;
 }
 
 export function pruefeBezug(stand, materialId, werte) {

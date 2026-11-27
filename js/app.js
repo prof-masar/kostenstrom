@@ -1,11 +1,11 @@
 import { FALL } from "./daten.js";
-import { formatEur, formatPct, parseBetrag, fromCents, cents } from "./format.js";
+import { formatEur, formatPct, parseBetrag, fromCents, cents, gleicheCents } from "./format.js";
 import { ustAufNvp, preisAmpel, UST_PROZENT, verteileProzent, prozenteSumme } from "./kalkulation.js";
 import {
   STATIONEN, STATION_TITEL, HAUPTSTELLEN, STELLEN_ALLE, HILFSSTELLEN,
   laden, speichern, loeschen,
   istFreigegeben, sperrGrund,
-  bezugAbschliessen, loesungBezug,
+  bezugAbschliessen, loesungBezug, pruefeBezug, naechstesOffenesMaterial,
   artenAbschliessen, loesungArten, ART_SOLL,
   stellenAbschliessen, loesungStellen, pruefeStellen,
   loesungPreise, monatsErgebnis, traegerAbschliessen, produktKalkulation,
@@ -48,7 +48,7 @@ const ART_ZONEN = [
 let stand = laden();
 let ui = {
   ansicht: "schueler", // or lehrer
-  materialId: FALL.materialien[0].id,
+  materialId: stand.bezugMaterial && stand.bezug[stand.bezugMaterial] ? stand.bezugMaterial : FALL.materialien[0].id,
   stellenZeile: FALL.bab.primaer[0].kostenart_id,
   stellenPhase: "primaer", // primaer | umlage | saetze
   artenPhase: "zuordnung", // zuordnung | bueb
@@ -178,23 +178,34 @@ function renderBezug() {
     ["Skonto", m.skonto_prozent + " %"],
     ["eigene Bezugsspesen", m.eigene_bezugsspesen],
   ].map(([l, v]) => `<button type="button" class="baustein" data-chip="${typeof v === "number" ? formatEur(v) : v}">${l}: ${typeof v === "number" ? formatEur(v, { withEuro: true }) : v}</button>`).join("");
+  const test = pruefeBezug(stand, m.id, werte);
   const zeilen = KETTE_ZEILEN.map(([k, lab]) => {
     const val = werte[k] ?? "";
-    const show = val === "" ? "" : (typeof val === "number" ? formatEur(val) : val);
-    return `<tr><td>${lab}</td><td class="r"><input inputmode="decimal" data-feld="${k}" value="${show}" aria-label="${lab}"></td></tr>`;
+    const show = formatEingabe(val);
+    const cls = test.ok.includes(k) ? "ok" : test.falsch.includes(k) ? "bad" : "";
+    const haken = test.ok.includes(k) ? `<span class="haken" aria-hidden="true">✓</span>` : "";
+    return `<tr><td>${lab}</td><td class="r"><span class="feld-wrap"><input inputmode="decimal" class="${cls}" data-feld="${k}" value="${show}" aria-label="${lab}">${haken}</span></td></tr>`;
   }).join("");
   const meldung = ui.meldung ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
   const fertigAlle = FALL.materialien.every((x) => stand.bezug[x.id].fertig);
+  const naechste = naechstesOffenesMaterial(stand, m.id);
+  const weiterBtn = fertigAlle
+    ? `<button type="button" class="btn" data-go="arten" id="btnBezugWeiter">Weiter zu den Kostenarten</button>`
+    : (st.fertig && naechste
+      ? `<button type="button" class="btn" id="btnBezugWeiterMaterial">Weiter zu ${naechste.name}</button>`
+      : `<button type="button" class="btn ghost" id="btnBezugWeiterHint">Weiter zu den Kostenarten</button>`);
   const aktion = actions(`
       <button type="button" class="btn" id="btnPruefeBezug">Kette prüfen</button>
-      ${fertigAlle ? `<button type="button" class="btn" data-go="arten">Weiter zu den Kostenarten</button>` : `<button type="button" class="btn ghost" id="btnBezugWeiterHint">Weiter zu den Kostenarten</button>`}
+      ${weiterBtn}
     `);
+  const stempel = st.fertig ? `<div class="stempel-stimmt${ui.spieleOk ? " anim" : " ruhe"}" aria-hidden="true">Stimmt</div>` : "";
   return `<main class="inhalt">
     <h2 style="font-family:'Playfair Local',Georgia,serif;margin:8px 0 4px">Bezugskalkulation</h2>
     <p class="muted">Zieh Rabatt und Skonto ab, setze die Spesen an der richtigen Stelle. Endzeile: <strong>Einstandspreis</strong>.</p>
     <div class="pills" style="margin:8px 0">${tabs}</div>
     <div class="grid-2 bezug-layout">
-      <div class="card kette">
+      <div class="card kette${ui.spieleOk ? " just-ok" : ""}">
+        ${stempel}
         <h3>${m.name}${m.menge && m.einheit !== "Lieferung" ? `, ${formatEur(m.menge, { minDecimals: 0, maxDecimals: 0 })} ${m.einheit}` : ""}</h3>
         <p class="muted" style="font-size:13px;margin:4px 0">${m.fakturenspesen_text || ""} ${m.eigene_bezugsspesen_text ? "· " + m.eigene_bezugsspesen_text : ""}</p>
         <p style="margin:4px 0;font-size:13px">Zahl eintippen oder einen Baustein auf das aktive Feld setzen.</p>
@@ -229,14 +240,19 @@ function renderArten() {
   }).join("");
   const buebRows = FALL.kostenartenrechnung.bueb.map((r) => {
     const val = stand.arten.buebKosten?.[r.kostenart_id];
-    const show = val === "" || val == null ? "" : (typeof val === "number" ? formatEur(val) : val);
+    const show = formatEingabe(val);
+    const eing = typeof val === "number" && Number.isFinite(val) ? cents(val) : parseBetrag(val);
+    const istOk = eing != null && gleicheCents(eing, cents(r.kosten));
+    const istFalsch = eing != null && !istOk && (stand.arten.geprueft || ui.meldung);
+    const cls = istOk ? "ok" : istFalsch ? "bad" : "";
+    const haken = istOk ? `<span class="haken" aria-hidden="true">✓</span>` : "";
     return `<tr>
       <td class="col-konto">${r.konto}</td>
       <td>${r.bezeichnung}<span class="nur-handy muted"><br>− ${formatEur(r.abgrenzung_minus)} + ${formatEur(r.abgrenzung_plus)}</span></td>
       <td class="r">${formatEur(r.aufwand)}</td>
       <td class="r col-pm">${formatEur(r.abgrenzung_minus)}</td>
       <td class="r col-pm">${formatEur(r.abgrenzung_plus)}</td>
-      <td class="r"><input inputmode="decimal" data-bueb="${r.kostenart_id}" value="${show}" aria-label="Kosten ${r.bezeichnung}"></td>
+      <td class="r"><span class="feld-wrap"><input inputmode="decimal" class="${cls}" data-bueb="${r.kostenart_id}" value="${show}" aria-label="Kosten ${r.bezeichnung}">${haken}</span></td>
     </tr>`;
   }).join("");
   const meldung = ui.meldung ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
@@ -261,7 +277,9 @@ function renderArten() {
       </div>
       ${noch.length ? `<div style="display:grid;grid-template-columns:minmax(200px,240px) 1fr;gap:12px" class="arten-grid"><div>${FALL.kostenartenrechnung.bueb.filter((r)=>!z[r.kostenart_id]).map((r)=>`<button type="button" class="beleg${ui.belegWahl===r.kostenart_id?" wahl":""}" draggable="true" data-beleg="${r.kostenart_id}"><strong>${r.bezeichnung}</strong><br><span class="muted">${formatEur(r.aufwand,{withEuro:true})} Aufwand</span></button>`).join("")}</div><div class="zonen">${zonen}</div></div>` : `<div class="zonen zonen-voll">${zonen}</div>`}
     </div>`;
-  const buebCard = `<div class="card">
+  const buebStempel = stand.arten.fertig ? `<div class="stempel-stimmt${ui.spieleOk ? " anim" : " ruhe"}" aria-hidden="true">Stimmt</div>` : "";
+  const buebCard = `<div class="card kette${ui.spieleOk ? " just-ok" : ""}">
+      ${buebStempel}
       <div class="arbeitskopf">
         <div>
           <h3>Betriebsüberleitungsbogen – Kostenspalte</h3>
@@ -387,12 +405,17 @@ function renderStellen() {
     </div>`;
   } else {
     const s = stand.stellen.saetze || {};
-    mitte = `<div class="card stelle-mitte">
+    mitte = `<div class="card stelle-mitte kette${ui.spieleOk ? " just-ok" : ""}">
       <h3>Zuschlagssätze rechnen</h3>
       <p class="muted">MGK durch Fertigungsmaterial, FGK durch Fertigungslohn, VwGK und VtGK durch die Herstellkosten.</p>
       <p>FM ${formatEur(FALL.summen.fertigungsmaterial, { withEuro: true })} · FL ${formatEur(FALL.summen.fertigungslohn, { withEuro: true })} · HK erhältst du, sobald die Umlage steht.</p>
-      ${[["mgk","MGK %","Lager-GK / FM"],["fgk","FGK %","Backstuben-GK / FL"],["vwgk","VwGK %","Verwaltungs-GK / HK"],["vtgk","VtGK %","Verkaufs-GK / HK"]].map(([k,l,h])=>`
-        <p><label>${l} <input inputmode="decimal" data-satz="${k}" value="${s[k]??""}" style="width:5rem;margin-left:8px" aria-label="${l}"> <span class="muted">${h}</span></label></p>`).join("")}
+      ${[["mgk","MGK %","Lager-GK / FM",20],["fgk","FGK %","Backstuben-GK / FL",50],["vwgk","VwGK %","Verwaltungs-GK / HK",20],["vtgk","VtGK %","Verkaufs-GK / HK",10]].map(([k,l,h,soll])=>{
+        const raw = s[k]??"";
+        const got = parseBetrag(raw);
+        const istOk = got != null && gleicheCents(got, cents(soll));
+        return `<p><label>${l} <span class="feld-wrap"><input inputmode="decimal" class="${istOk?"ok":""}" data-satz="${k}" value="${raw}" style="width:5rem;margin-left:8px" aria-label="${l}">${istOk?`<span class="haken" aria-hidden="true">✓</span>`:""}</span> <span class="muted">${h}</span></label></p>`;
+      }).join("")}
+      ${stand.stellen.fertig ? `<div class="stempel-stimmt${ui.spieleOk ? " anim" : " ruhe"}" aria-hidden="true">Stimmt</div>` : ""}
     </div>`;
   }
   const meldung = ui.meldung ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
@@ -554,6 +577,55 @@ function renderLehrer() {
   </main>`;
 }
 
+
+
+function formatEingabe(val) {
+  if (val === "" || val == null) return "";
+  if (typeof val === "number" && Number.isFinite(val)) return formatEur(val);
+  const c = parseBetrag(val);
+  return c == null ? String(val) : formatEur(fromCents(c));
+}
+
+function merkeBezugFelder() {
+  const werte = sammelnBezug();
+  if (!Object.keys(werte).length) return;
+  const id = ui.materialId;
+  const alt = stand.bezug[id] || { werte: {}, fertig: false };
+  let fertig = alt.fertig;
+  if (fertig) {
+    const t = pruefeBezug(stand, id, werte);
+    fertig = t.fertig;
+    if (!fertig) stand = { ...stand, stationFertig: { ...stand.stationFertig, bezug: false } };
+  }
+  stand = {
+    ...stand,
+    bezug: { ...stand.bezug, [id]: { ...alt, werte, fertig } },
+    bezugMaterial: id,
+  };
+  save();
+}
+
+function spieleOkAnimation(wurzel) {
+  const root = wurzel || document.querySelector(".card.kette");
+  if (!root) return;
+  const liste = [...root.querySelectorAll("input.ok")];
+  const reduced = document.body.classList.contains("reduced") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const stempel = root.querySelector(".stempel-stimmt");
+  const schritt = reduced ? 0 : Math.min(70, Math.floor(900 / Math.max(liste.length, 1)));
+  liste.forEach((el, i) => {
+    setTimeout(() => {
+      el.classList.add("feld-aufleuchten");
+      const h = el.parentElement.querySelector(".haken");
+      if (h) h.classList.add("an");
+    }, i * schritt);
+  });
+  setTimeout(() => {
+    if (stempel) stempel.classList.add("sichtbar");
+    const letzte = liste[liste.length - 1];
+    if (letzte) letzte.classList.add("goldglanz");
+  }, reduced ? 0 : Math.min(1100, liste.length * schritt + 60));
+}
+
 function sammelnBezug() {
   const werte = {};
   document.querySelectorAll("[data-feld]").forEach((inp) => {
@@ -630,25 +702,51 @@ function bind() {
     render();
   };
 
-  document.querySelectorAll("[data-mat]").forEach((b) => b.onclick = () => { ui.materialId = b.dataset.mat; ui.meldung = null; render(); });
+  document.querySelectorAll("[data-mat]").forEach((b) => b.onclick = () => {
+    merkeBezugFelder();
+    ui.materialId = b.dataset.mat;
+    stand.bezugMaterial = ui.materialId;
+    ui.meldung = null;
+    save();
+    render();
+  });
   document.querySelectorAll("[data-chip]").forEach((b) => b.onclick = () => {
     const akt = document.querySelector("[data-feld]:focus") || document.querySelector("[data-feld]");
     if (akt) { akt.value = b.dataset.chip; akt.focus(); }
+  });
+  document.querySelectorAll("[data-feld]").forEach((inp) => {
+    inp.addEventListener("change", merkeBezugFelder);
   });
   const pb = $("#btnPruefeBezug");
   if (pb) pb.onclick = () => {
     const werte = sammelnBezug();
     const r = bezugAbschliessen(stand, ui.materialId, werte);
-    stand = r.stand; save();
+    stand = r.stand;
+    stand.bezugMaterial = ui.materialId;
+    save();
+    let geradeRichtig = false;
     if (r.test.fertig) {
       const m = FALL.materialien.find((x) => x.id === ui.materialId);
       hinten("Stimmt. Einstandspreis " + formatEur(m.kette.einstandspreis, { withEuro: true }) + ".", "ok");
-      const i = FALL.materialien.findIndex((x) => x.id === ui.materialId);
-      if (i + 1 < FALL.materialien.length && !stand.bezug[FALL.materialien[i + 1].id].fertig) {
-        ui.materialId = FALL.materialien[i + 1].id;
-      }
+      ui.spieleOk = true;
+      geradeRichtig = true;
     } else if (r.test.fehlt.length) hinten("Es fehlen noch Zeilen. Füll die Kette vollständig.", "info");
     else hinten("Da steckt ein Fehler. Prüfe besonders Skonto (vom Zielpreis, nicht vom Listenpreis) und wo die Spesen stehen.", "bad");
+    render();
+    if (geradeRichtig) {
+      spieleOkAnimation(document.querySelector(".card.kette"));
+      ui.spieleOk = false;
+    }
+  };
+  const bm = $("#btnBezugWeiterMaterial");
+  if (bm) bm.onclick = () => {
+    merkeBezugFelder();
+    const n = naechstesOffenesMaterial(stand, ui.materialId);
+    if (!n) return;
+    ui.materialId = n.id;
+    stand.bezugMaterial = n.id;
+    ui.meldung = null;
+    save();
     render();
   };
   const bh = $("#btnBezugWeiterHint");
@@ -690,13 +788,22 @@ function bind() {
   if (pa) pa.onclick = () => {
     const r = artenAbschliessen(stand, { zuordnung: stand.arten.zuordnung || {}, buebKosten: sammelnBueb() });
     stand = r.stand; save();
-    if (r.zuordnung.fertig && r.bueb.fertig) hinten("Der BÜB geht auf: 12 490 − 610 + 1 380 = 13 260.", "ok");
-    else if (!r.zuordnung.fertig) hinten("Die Zuordnung stimmt noch nicht. Die Spende ist betriebsfremd – nur Aufwand, keine Kosten.", "bad");
+    let geradeRichtig = false;
+    if (r.zuordnung.fertig && r.bueb.fertig) {
+      hinten("Der BÜB geht auf: 12 490 − 610 + 1 380 = 13 260.", "ok");
+      ui.artenPhase = "bueb";
+      ui.spieleOk = true;
+      geradeRichtig = true;
+    } else if (!r.zuordnung.fertig) hinten("Die Zuordnung stimmt noch nicht. Die Spende ist betriebsfremd – nur Aufwand, keine Kosten.", "bad");
     else {
       ui.artenPhase = "bueb";
       hinten("Schau in die Kostenspalte. AfA und Zinsen werden abgegrenzt, der Unternehmerlohn kommt hinzu, die Spende bleibt 0.", "bad");
     }
     render();
+    if (geradeRichtig) {
+      spieleOkAnimation(document.querySelector(".card.kette"));
+      ui.spieleOk = false;
+    }
   };
   const ah = $("#btnArtenHint");
   if (ah) ah.onclick = () => { hinten("Zuerst zuordnen und den BÜB prüfen. Dann geht es zu den Kostenstellen.", "info"); render(); };
@@ -787,10 +894,19 @@ function bind() {
     stand.stellen.saetze = sammelnSaetze();
     const r = stellenAbschliessen(stand, stand.stellen);
     stand = r.stand; save();
-    if (r.test.fertig) hinten("Die Zuschlagssätze sind 20 %, 50 %, 20 % und 10 %. Weiter zu den Kostenträgern.", "ok");
-    else if (r.test.saetzeFalsch.length) hinten("Verteilung oder Umlage kann stimmen – prüfe noch die Zuschlagssätze: MGK / FM, FGK / FL, VwGK und VtGK / HK.", "bad");
+    let geradeRichtig = false;
+    if (r.test.fertig) {
+      hinten("Die Zuschlagssätze sind 20 %, 50 %, 20 % und 10 %. Weiter zu den Kostenträgern.", "ok");
+      ui.stellenPhase = "saetze";
+      ui.spieleOk = true;
+      geradeRichtig = true;
+    } else if (r.test.saetzeFalsch.length) hinten("Verteilung oder Umlage kann stimmen – prüfe noch die Zuschlagssätze: MGK / FM, FGK / FL, VwGK und VtGK / HK.", "bad");
     else hinten("Die Verteilung trifft den Schlüssel noch nicht. Du kannst den Vorschlag laut Schlüssel nehmen und ihn anschauen.", "bad");
     render();
+    if (geradeRichtig) {
+      spieleOkAnimation(document.querySelector(".card.kette"));
+      ui.spieleOk = false;
+    }
   };
   const sh = $("#btnStellenHint");
   if (sh) sh.onclick = () => { hinten("Erst verteilen, umlegen und die vier Zuschlagssätze prüfen. Dann geht es zu den Kostenträgern.", "info"); render(); };
@@ -891,7 +1007,7 @@ export function vorbereiten(opts = {}) {
   return stand;
 }
 
-window.__kostenstrom = { vorbereiten, render, get stand() { return stand; }, FALL };
+window.__kostenstrom = { vorbereiten, render, get stand() { return stand; }, FALL, loesungBezug, loesungArten, loesungStellen, loesungPreise, ART_SOLL, naechstesOffenesMaterial };
 if (reduced) document.body.classList.add("reduced");
 if (!stand.station) stand.station = "start";
 render();

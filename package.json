@@ -5,6 +5,7 @@
   "description": "Lernapp Kostenrechnung – Bäckerei Sonnberg. Statisch, kein Tracking.",
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "test:klick": "python3 tests/klick.py"
   }
 }

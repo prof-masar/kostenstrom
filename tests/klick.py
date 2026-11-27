@@ -1,0 +1,233 @@
+#!/usr/bin/env python3
+"""Headless-Klicktest: Werte eingeben, prüfen, Werte bleiben, Weiter führt weiter."""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright, expect
+
+BASE = os.environ.get("KOSTENSTROM_URL", "http://127.0.0.1:8765/index.html")
+SHOTS = Path("/workspace/kore_baeckerei/app_screens/fix_2711")
+VIDEO_DIR = SHOTS / "video_raw"
+CHROME = "/usr/bin/google-chrome"
+
+
+def fmt(n):
+    return f"{float(n):.2f}".replace(".", ",")
+
+
+def wert_von(page, attr, key):
+    return page.locator(f"input[{attr}='{key}']").input_value()
+
+
+def alle_ausgefuellt(page, attr):
+    return page.evaluate(
+        """(attr) => {
+          const els = [...document.querySelectorAll(`input[${attr}]`)];
+          return els.length > 0 && els.every((el) => String(el.value || "").trim() !== "");
+        }""",
+        attr,
+    )
+
+
+def durchlauf(page, label, shots=False):
+    page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', reset: true })")
+    page.wait_for_timeout(200)
+
+    materialien = page.evaluate("() => window.__kostenstrom.FALL.materialien.map((m) => m.id)")
+    for mid in materialien:
+        werte = page.evaluate("(id) => window.__kostenstrom.loesungBezug(id)", mid)
+        aktuell = page.locator("[data-mat].on").get_attribute("data-mat")
+        if aktuell != mid:
+            page.locator(f"[data-mat='{mid}']").click()
+            page.wait_for_timeout(80)
+        for k, v in werte.items():
+            page.locator(f"input[data-feld='{k}']").fill(fmt(v))
+        page.locator("#btnPruefeBezug").click()
+        page.wait_for_timeout(1300 if shots and mid == "weizenmehl" else 400)
+        # Darf nicht auf die nächste, leere Lieferung springen
+        nach = page.locator("[data-mat].on").get_attribute("data-mat")
+        assert nach == mid, f"{label} Bezug sprang von {mid} auf {nach}"
+        assert alle_ausgefuellt(page, "data-feld"), f"{label} Bezug {mid}: Felder leer nach Prüfen"
+        for k, v in werte.items():
+            val = wert_von(page, "data-feld", k)
+            assert val.strip() != "", f"{label} {mid}.{k} leer"
+        assert page.locator("input[data-feld='einstandspreis']").get_attribute("class") or ""
+        ok_cls = page.locator("input[data-feld='einstandspreis']").evaluate("el => el.className")
+        assert "ok" in ok_cls, f"{label} {mid} Einstand nicht grün: {ok_cls}"
+        assert page.get_by_text("Stimmt").count() > 0, f"{label} {mid}: kein Stimmt"
+        if shots and mid == "weizenmehl":
+            page.screenshot(path=str(SHOTS / "bezug_weizenmehl_1280.png"), full_page=False)
+        # Weiter: nächste Lieferung oder nächste Station
+        if mid != materialien[-1]:
+            page.locator("#btnBezugWeiterMaterial").click()
+            page.wait_for_timeout(120)
+            jetzt = page.locator("[data-mat].on").get_attribute("data-mat")
+            assert jetzt != mid, f"{label} Weiter blieb auf {mid}"
+        else:
+            page.locator("#btnBezugWeiter").click()
+            page.wait_for_timeout(200)
+            assert page.get_by_role("heading", name="Kostenartenrechnung").count() or page.locator("h2").inner_text().startswith("Kostenarten")
+
+    # --- Arten: zuordnen, BÜB ausfüllen, prüfen ---
+    if page.locator("[data-arten-phase='zuordnung']").count():
+        page.locator("[data-arten-phase='zuordnung']").click()
+        page.wait_for_timeout(80)
+    soll = page.evaluate("() => window.__kostenstrom.ART_SOLL")
+    for kid, zone in soll.items():
+        if page.locator(f"[data-beleg='{kid}']").count():
+            page.locator(f"[data-beleg='{kid}']").click()
+            page.locator(f"[data-zone='{zone}']").click()
+            page.wait_for_timeout(40)
+    page.locator("[data-arten-phase='bueb']").click()
+    page.wait_for_timeout(80)
+    bueb = page.evaluate("() => window.__kostenstrom.loesungArten().buebKosten")
+    for kid, v in bueb.items():
+        page.locator(f"input[data-bueb='{kid}']").fill(fmt(v))
+    page.locator("#btnPruefeArten").click()
+    page.wait_for_timeout(1300 if shots else 400)
+    assert alle_ausgefuellt(page, "data-bueb"), f"{label} BÜB-Felder leer nach Prüfen"
+    assert "ok" in (page.locator("input[data-bueb='fertigungsmaterial']").evaluate("el => el.className"))
+    if shots:
+        page.screenshot(path=str(SHOTS / "arten_bueb_1280.png"), full_page=False)
+    page.locator("button.btn[data-go='stellen']").click()
+    page.wait_for_timeout(200)
+
+    # --- Stellen ---
+    if page.locator("[data-phase='primaer']").count():
+        page.locator("[data-phase='primaer']").click()
+        page.wait_for_timeout(80)
+    n_primaer = page.evaluate("() => window.__kostenstrom.FALL.bab.primaer.length")
+    for _ in range(n_primaer):
+        page.locator("#btnVorschlag").click()
+        page.wait_for_timeout(50)
+        page.locator("#btnZeileOk").click()
+        page.wait_for_timeout(80)
+    if page.locator("[data-phase='umlage']").count():
+        page.locator("[data-phase='umlage']").click()
+        page.wait_for_timeout(80)
+    n_umlage = page.evaluate("() => window.__kostenstrom.FALL.bab.umlagen.length")
+    for _ in range(n_umlage):
+        page.locator("#btnUmlageVorschlag").click()
+        page.wait_for_timeout(50)
+        page.locator("#btnUmlageOk").click()
+        page.wait_for_timeout(80)
+    if page.locator("[data-phase='saetze']").count():
+        page.locator("[data-phase='saetze']").click()
+        page.wait_for_timeout(80)
+    for k, v in {"mgk": 20, "fgk": 50, "vwgk": 20, "vtgk": 10}.items():
+        page.locator(f"input[data-satz='{k}']").fill(str(v).replace(".", ","))
+    page.locator("#btnPruefeStellen").click()
+    page.wait_for_timeout(1300 if shots else 400)
+    assert alle_ausgefuellt(page, "data-satz"), f"{label} Zuschlagssätze leer nach Prüfen"
+    assert wert_von(page, "data-satz", "mgk").strip() != ""
+    if shots:
+        page.screenshot(path=str(SHOTS / "stellen_saetze_1280.png"), full_page=False)
+    page.locator("button.btn[data-go='traeger']").click()
+    page.wait_for_timeout(200)
+
+    # --- Träger ---
+    preise = page.evaluate("() => window.__kostenstrom.loesungPreise()")
+    for pid, v in preise.items():
+        page.locator(f"input[data-nvp='{pid}']").fill(fmt(v))
+        page.wait_for_timeout(60)
+    for pid, v in preise.items():
+        assert wert_von(page, "data-nvp", pid).strip() != "", f"{label} Preis {pid} leer"
+    if shots:
+        page.screenshot(path=str(SHOTS / "traeger_preise_1280.png"), full_page=False)
+    # Zum Betriebsergebnis
+    btn = page.locator("#btnZumEnde")
+    if btn.count():
+        btn.click()
+    else:
+        page.get_by_role("button", name="Zum Betriebsergebnis").click()
+    page.wait_for_timeout(200)
+    h2 = page.locator("h2").first.inner_text()
+    assert "gerechnet" in h2.lower() or "betriebsergebnis" in h2.lower() or page.get_by_text("Betriebsergebnis").count()
+    if shots:
+        page.screenshot(path=str(SHOTS / "ende_1280.png"), full_page=False)
+
+    # Reload: Bezugswerte und Weiter müssen noch da sein
+    page.reload(wait_until="networkidle")
+    page.wait_for_timeout(200)
+    page.evaluate("""() => {
+      const s = window.__kostenstrom.stand;
+      if (s.station !== 'bezug') {
+        /* bleiben auf ende; prüfe Speicher direkt */
+      }
+    }""")
+    stand = page.evaluate("() => JSON.parse(JSON.stringify({ fertig: window.__kostenstrom.stand.stationFertig, werte: window.__kostenstrom.stand.bezug.weizenmehl.werte, einstand: window.__kostenstrom.stand.bezug.weizenmehl.werte.einstandspreis }))")
+    assert stand["fertig"]["bezug"] is True, f"{label} bezug nach Reload nicht fertig: {stand}"
+    assert stand["einstand"] not in (None, "", {}), f"{label} Weizenmehl-Werte nach Reload weg: {stand}"
+    print(f"  {label}: OK durch alle Stationen, Reload behält Werte")
+
+
+def video_animation(browser):
+    VIDEO_DIR.mkdir(parents=True, exist_ok=True)
+    context = browser.new_context(
+        viewport={"width": 1280, "height": 800},
+        device_scale_factor=1,
+        record_video_dir=str(VIDEO_DIR),
+        record_video_size={"width": 1280, "height": 800},
+    )
+    page = context.new_page()
+    page.goto(BASE, wait_until="networkidle")
+    page.evaluate("() => document.fonts.ready")
+    page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', reset: true, materialId: 'weizenmehl' })")
+    page.wait_for_timeout(300)
+    werte = page.evaluate("() => window.__kostenstrom.loesungBezug('weizenmehl')")
+    for k, v in werte.items():
+        page.locator(f"input[data-feld='{k}']").fill(fmt(v))
+    page.wait_for_timeout(200)
+    page.locator("#btnPruefeBezug").click()
+    page.wait_for_timeout(1500)
+    page.screenshot(path=str(SHOTS / "bezug_weizenmehl_nach_pruefen_1280.png"), full_page=False)
+    page.close()
+    context.close()
+    videos = list(VIDEO_DIR.glob("*.webm"))
+    return videos[0] if videos else None
+
+
+def main():
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    errors = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROME, args=["--no-sandbox"])
+        try:
+            print("Video der Stimmt-Animation …")
+            vid = video_animation(browser)
+            print("  video:", vid)
+
+            for label, vp, shots in (
+                ("1280", {"width": 1280, "height": 800}, True),
+                ("390", {"width": 390, "height": 844}, False),
+            ):
+                print(f"Klicktest {label} …")
+                page = browser.new_page(viewport=vp, device_scale_factor=1)
+                page.goto(BASE, wait_until="networkidle")
+                page.evaluate("() => document.fonts.ready")
+                page.wait_for_timeout(150)
+                try:
+                    durchlauf(page, label, shots=shots)
+                except Exception as e:
+                    dest = SHOTS / f"FEHLER_{label}.png"
+                    try:
+                        page.screenshot(path=str(dest), full_page=False)
+                    except Exception:
+                        pass
+                    errors.append(f"{label}: {e}")
+                    print("FAIL", label, e)
+                page.close()
+        finally:
+            browser.close()
+    if errors:
+        print("FEHLER:", *errors, sep="\n- ")
+        return 1
+    print("ALLE KLICKTESTS GRÜN")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

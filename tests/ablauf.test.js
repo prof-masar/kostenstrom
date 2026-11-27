@@ -16,6 +16,10 @@ import {
   monatsErgebnis,
   sterneAbziehen,
   FALL,
+  speichern,
+  laden,
+  loeschen,
+  naechstesOffenesMaterial,
 } from "../js/stand.js";
 import { fromCents } from "../js/format.js";
 
@@ -107,5 +111,77 @@ describe("Arten, Stellen, Träger", () => {
     const r = traegerAbschliessen(leererStand(), loesungPreise());
     assert.equal(r.stand.stationFertig.traeger, true);
     assert.equal(r.erg.betriebsergebnis, 429000);
+  });
+});
+
+
+function speicherAttrappe() {
+  const data = {};
+  return {
+    getItem(k) { return Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null; },
+    setItem(k, v) { data[k] = String(v); },
+    removeItem(k) { delete data[k]; },
+  };
+}
+
+describe("Werte bleiben nach dem Prüfen stehen", () => {
+  it("behält die Weizenmehl-Kette nach einer richtigen Prüfung", () => {
+    const werte = loesungBezug("weizenmehl");
+    const r = bezugAbschliessen(leererStand(), "weizenmehl", werte);
+    assert.equal(r.test.fertig, true);
+    assert.equal(r.stand.bezug.weizenmehl.fertig, true);
+    assert.equal(r.stand.bezug.weizenmehl.werte.einstandspreis, werte.einstandspreis);
+    assert.equal(r.stand.bezug.weizenmehl.werte.listeneinkaufspreis, werte.listeneinkaufspreis);
+    assert.deepEqual(r.stand.bezug.roggenmehl.werte, {});
+    assert.equal(r.stand.bezug.roggenmehl.fertig, false);
+    assert.equal(r.stand.stationFertig.bezug, false);
+  });
+
+  it("lädt dieselben Zahlen nach einem Reload wieder", () => {
+    const mem = speicherAttrappe();
+    const werte = loesungBezug("weizenmehl");
+    const r = bezugAbschliessen(leererStand(), "weizenmehl", werte);
+    r.stand.bezugMaterial = "weizenmehl";
+    speichern(r.stand, mem);
+    const geladen = laden(mem);
+    assert.equal(geladen.bezug.weizenmehl.fertig, true);
+    assert.equal(geladen.bezug.weizenmehl.werte.einstandspreis, werte.einstandspreis);
+    assert.equal(geladen.bezugMaterial, "weizenmehl");
+    assert.equal(istFreigegeben(geladen, "arten"), false);
+  });
+
+  it("gibt Weiter zur nächsten Station erst frei, wenn alle Lieferungen sitzen", () => {
+    let s = leererStand();
+    s.stationFertig.start = true;
+    s = bezugAbschliessen(s, "weizenmehl", loesungBezug("weizenmehl")).stand;
+    assert.equal(naechstesOffenesMaterial(s, "weizenmehl").id, "roggenmehl");
+    assert.equal(istFreigegeben(s, "arten"), false);
+    for (const m of FALL.materialien) {
+      if (!s.bezug[m.id].fertig) s = bezugAbschliessen(s, m.id, loesungBezug(m.id)).stand;
+    }
+    assert.equal(naechstesOffenesMaterial(s, "weizenmehl"), null);
+    assert.equal(s.stationFertig.bezug, true);
+    assert.equal(istFreigegeben(s, "arten"), true);
+    const mem = speicherAttrappe();
+    speichern(s, mem);
+    const geladen = laden(mem);
+    assert.equal(geladen.stationFertig.bezug, true);
+    assert.equal(istFreigegeben(geladen, "arten"), true);
+    assert.ok(Object.keys(geladen.bezug.weizenmehl.werte).length >= 8);
+  });
+
+  it("behält BÜB- und Preis-Eingaben nach dem Prüfen", () => {
+    const arten = artenAbschliessen(leererStand(), loesungArten());
+    assert.equal(arten.stand.arten.fertig, true);
+    assert.equal(arten.stand.arten.buebKosten.fertigungsmaterial, 4000);
+    const mem = speicherAttrappe();
+    speichern(arten.stand, mem);
+    assert.equal(laden(mem).arten.buebKosten.spende, 0);
+    const preise = loesungPreise();
+    const tr = traegerAbschliessen(leererStand(), preise);
+    speichern(tr.stand, mem);
+    const g = laden(mem);
+    assert.equal(g.traeger.kaisersemmel.nvp, preise.kaisersemmel);
+    assert.equal(g.stationFertig.traeger, true);
   });
 });
