@@ -1,5 +1,5 @@
 import { FALL } from "./daten.js";
-import { formatEur, formatPct, parseBetrag, fromCents, cents, gleicheCents } from "./format.js";
+import { formatEur, formatPct, parseBetrag, fromCents, cents, gleicheCents, formatEinstandJeZeile } from "./format.js";
 import { ustAufNvp, preisAmpel, UST_PROZENT, verteileProzent, prozenteSumme } from "./kalkulation.js";
 import { belegeBezug, belegeArten, bewerteZug, pruefeBelegsummen } from "./belege.js";
 import { renderRechnung, renderBelegStapel, renderArtenKarte, belegTitelKurz } from "./beleg-sicht.js";
@@ -647,11 +647,12 @@ function renderLehrer() {
 
 
 function formatEinstandJe(m) {
-  if (m.einstand_je == null || m.einheit === "Lieferung") return "";
-  const glatt = Math.abs(Number(m.menge) * Number(m.einstand_je) - Number(m.kette.einstandspreis)) < 0.005
-    && Math.abs(Number(m.einstand_je) - Math.round(Number(m.einstand_je) * 100) / 100) < 1e-9;
-  if (glatt) return `Je ${m.einheit}: ${formatEur(m.einstand_je, { withEuro: true })}`;
-  return `Je ${m.einheit}: ${formatEur(m.kette.einstandspreis)} ÷ ${formatEur(m.menge, { minDecimals: 0, maxDecimals: 0 })} ${m.einheit}`;
+  return formatEinstandJeZeile({
+    einstand: m.kette?.einstandspreis,
+    menge: m.menge,
+    einheit: m.einheit,
+    einstandJe: m.einstand_je,
+  });
 }
 
 function formatEingabe(val) {

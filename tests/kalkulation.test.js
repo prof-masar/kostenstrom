@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { FALL } from "../js/daten.js";
-import { parseBetrag, formatEur, cents, fromCents, gleicheCents } from "../js/format.js";
+import { parseBetrag, formatEur, cents, fromCents, gleicheCents, formatEinstandJeZeile } from "../js/format.js";
 import {
   bezugskette,
   buebKontrolle,
@@ -145,3 +145,26 @@ describe("durchgehender Fall", () => {
     assert.equal(r.ok, true, r.fehler.join("; "));
   });
 });
+
+describe("Einstand je Einheit", () => {
+  it("setzt den Preis je kg ins Ergebnis, bei Weizenmehl mit 4 Nachkommastellen", () => {
+    const zeile = (id) => {
+      const m = FALL.materialien.find((x) => x.id === id);
+      return formatEinstandJeZeile({
+        einstand: m.kette.einstandspreis,
+        menge: m.menge,
+        einheit: m.einheit,
+        einstandJe: m.einstand_je,
+      });
+    };
+    const weizen = zeile("weizenmehl");
+    assert.ok(weizen.includes("1\u202f353,00\u00a0€"));
+    assert.ok(weizen.includes("1\u202f800 kg"));
+    assert.ok(weizen.includes("= 0,7517 €/kg"));
+    assert.equal(weizen.includes("0,75 €/kg"), false);
+    assert.equal(zeile("roggenmehl"), "Je kg: 0,90\u00a0€");
+    assert.equal(zeile("butter"), "Je kg: 6,00\u00a0€");
+    assert.equal(zeile("uebrige_rohstoffe"), "");
+  });
+});
+

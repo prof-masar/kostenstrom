@@ -73,3 +73,18 @@ export function gleicheCents(a, b, toleranz = 1) {
   if (a === null || b === null) return false;
   return Math.abs(a - b) <= toleranz;
 }
+
+/**
+ * Zeile „Je kg …“ nach dem Einstand. Glatte Preise in 2 Nachkommastellen,
+ * sonst 4, weil z. B. 1 353 / 1 800 nicht auf 0,75 € aufgeht.
+ */
+export function formatEinstandJeZeile({ einstand, menge, einheit, einstandJe }) {
+  if (einstandJe == null || einheit === "Lieferung" || !menge) return "";
+  const je = Number(einstandJe);
+  const einst = Number(einstand);
+  const glatt = Math.abs(Number(menge) * je - einst) < 0.005
+    && Math.abs(je - Math.round(je * 100) / 100) < 1e-9;
+  if (glatt) return `Je ${einheit}: ${formatEur(je, { withEuro: true })}`;
+  return `Je ${einheit}: ${formatEur(einst, { withEuro: true })} ÷ ${formatEur(menge, { minDecimals: 0, maxDecimals: 0 })} ${einheit} = ${formatEur(je, { minDecimals: 4, maxDecimals: 4 })} €/${einheit}`;
+}
+

@@ -209,6 +209,11 @@ def durchlauf(page, label, shots=False):
         ok_cls = page.locator("input[data-feld='einstandspreis']").evaluate("el => el.className")
         assert "ok" in ok_cls, f"{label} {mid} Einstand nicht grün: {ok_cls}"
         assert page.get_by_text("Stimmt").count() > 0, f"{label} {mid}: kein Stimmt"
+        if mid == "weizenmehl":
+            txt = " ".join(page.locator(".meldung.ok").all_inner_texts())
+            flat = txt.replace(" ", " ").replace(" ", " ")
+            assert "0,7517" in flat, f"{label}: Preis je kg fehlt oder falsch gerundet: {txt!r}"
+            assert "€/kg" in flat, f"{label}: Einheit €/kg fehlt: {txt!r}"
         if shots and mid == "weizenmehl":
             page.screenshot(path=str(SHOTS / "bezug_weizenmehl_1280.png"), full_page=False)
         # Weiter: nächste Lieferung oder nächste Station
