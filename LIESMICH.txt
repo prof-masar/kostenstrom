@@ -1,5 +1,5 @@
 Kostenstrom v1 – Bäckerei Sonnberg e. U.
-Lernapp Kostenrechnung (HLW, 3. Jahrgang). Entwurf, nicht veröffentlicht.
+Lernapp Kostenrechnung (HLW, 3. Jahrgang). Live: https://prof-masar.github.io/kostenstrom/
 
 Start
   Im Ordner "app" ein Terminal öffnen und schreiben:

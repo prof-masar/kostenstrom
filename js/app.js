@@ -101,7 +101,7 @@ function kopf(station) {
 }
 
 function fuss() {
-  return `<p class="fuss-klein">Kein Tracking. Der Stand bleibt nur in diesem Browser. Entwurf, nicht veröffentlicht. Erfundener Beispielbetrieb.</p>`;
+  return `<p class="fuss-klein">Kein Tracking. Der Stand bleibt nur in diesem Browser. Erfundener Beispielbetrieb.</p>`;
 }
 
 function actions(html) {
