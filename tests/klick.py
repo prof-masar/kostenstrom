@@ -313,6 +313,23 @@ def durchlauf(page, label, shots=False):
     # --- Arten: BÜB ausfüllen und prüfen, ohne eigenen Zuordnungsschritt ---
     assert page.locator("[data-arten-phase='zuordnung']").count() == 0, f"{label}: Zuordnungsschritt ist noch da"
     assert page.locator("#btnPruefeArten").inner_text().strip() == "BÜB prüfen", f"{label}: Prüfknopf heißt nicht BÜB prüfen"
+    sum_leer = " ".join(page.locator("tr.bueb-summe").all_inner_texts())
+    flat_leer = sum_leer.replace("\u202f", " ").replace("\xa0", " ")
+    assert "13 260" not in flat_leer and "13260" not in flat_leer.replace(" ", ""), f"{label}: Summenzeile zeigt schon die Soll-Kosten: {sum_leer!r}"
+    assert "1 380" not in flat_leer and "1380" not in flat_leer.replace(" ", ""), f"{label}: Summenzeile zeigt schon die Soll-Abgrenzung: {sum_leer!r}"
+    if "1280" in label:
+        spende = page.locator(".bueb-daten[data-bueb-zeile='spende']")
+        fuhr = page.locator(".bueb-daten[data-bueb-zeile='fuhrpark_betrieb']")
+        karte = page.locator(".arten-bueb-layout .card.kette")
+        assert spende.count() and fuhr.count(), f"{label}: Fuhrpark oder Spende fehlt"
+        sbox, fbox, cbox = spende.bounding_box(), fuhr.bounding_box(), karte.bounding_box()
+        assert cbox and sbox and fbox, f"{label}: Karte oder Endzeilen nicht messbar"
+        unten = cbox["y"] + cbox["height"]
+        assert sbox["y"] + sbox["height"] <= unten + 2, f"{label}: Spende liegt unter dem Kartenrand"
+        assert fbox["y"] + fbox["height"] <= unten + 2, f"{label}: Fuhrpark liegt unter dem Kartenrand"
+        assert sbox["y"] + sbox["height"] <= 800 + 1, f"{label}: Spende ist unterhalb von 1280×800"
+        overflow = karte.evaluate("el => getComputedStyle(el).overflow + ' ' + getComputedStyle(el.querySelector('.bueb-tbl-wrap')||el).overflowY")
+        assert "auto" not in overflow and "scroll" not in overflow, f"{label}: Karte scrollt noch ({overflow})"
     # Beleg zur Zeile ist anklickbar und hebt den Beleg hervor
     btn_miete = page.locator("[data-zeige-beleg='beleg-miete']").first
     assert btn_miete.count(), f"{label}: Beleg-Knopf an der Zeile fehlt"
@@ -326,6 +343,8 @@ def durchlauf(page, label, shots=False):
     assert "ok" in (page.locator("input[data-bueb='miete']").evaluate("el => el.className")), f"{label}: Zeile prüfen markiert Miete nicht"
     page.locator("#btnPruefeArten").click()
     page.wait_for_timeout(1300 if shots else 400)
+    sum_fertig = " ".join(page.locator("tr.bueb-summe").all_inner_texts()).replace("\u202f", " ").replace("\xa0", " ")
+    assert "13 260" in sum_fertig or "13260" in sum_fertig.replace(" ", ""), f"{label}: nach dem Prüfen fehlt die Kostensumme: {sum_fertig!r}"
     assert alle_ausgefuellt(page, "data-bueb"), f"{label} BÜB-Felder leer nach Prüfen"
     assert "ok" in (page.locator("input[data-bueb='fertigungsmaterial']").evaluate("el => el.className"))
     if shots:

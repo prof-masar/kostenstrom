@@ -11,7 +11,7 @@ import {
   bezugAbschliessen, loesungBezug, pruefeBezug, naechstesOffenesMaterial,
   istBezugKurz, ketteZeilenFuer,
   artenAbschliessen, loesungArten, ART_SOLL,
-  buebSollVon, pruefeBuebZeile, buebZeileHinweis,
+  buebSollVon, pruefeBuebZeile, buebZeileHinweis, buebSpaltenSumme,
   stellenAbschliessen, loesungStellen, pruefeStellen,
   loesungPreise, monatsErgebnis, traegerAbschliessen, produktKalkulation,
   sollKette,
@@ -280,6 +280,56 @@ function buebKartenWert(mapName, id) {
   return formatEingabe((stand.arten[mapName] || {})[id]);
 }
 
+const BUEB_ART_KURZ = {
+  fertigungsmaterial: "Fertigungsmaterial",
+  hilfsstoffe: "Hilfsstoffe",
+  fertigungslohn: "Fertigungslöhne",
+  hilfsloehne: "Hilfslöhne",
+  gehaelter: "Gehälter",
+  energie: "Energie",
+  miete: "Miete",
+  kalk_afa: "Abschreibung",
+  kalk_zinsen: "Zinsen",
+  kalk_unternehmerlohn: "Unternehmerlohn",
+  werbung: "Werbung",
+  fuhrpark_betrieb: "Fuhrpark",
+  spende: "Spende",
+};
+
+function formatBuebSumme(centsWert, hatWert) {
+  return hatWert ? formatEur(fromCents(centsWert)) : "";
+}
+
+function buebSummeHtml(paket) {
+  const s = buebSpaltenSumme(paket);
+  const aufwand = formatEur(fromCents(s.aufwand));
+  return `<tr class="sum bueb-summe">
+      <td class="col-konto"></td>
+      <td>Summe</td>
+      <td class="r" data-bueb-summe="aufwand">${aufwand}</td>
+      <td class="r col-unv" data-bueb-summe="unveraendert">${formatBuebSumme(s.sum.unveraendert, s.hat.unveraendert)}</td>
+      <td class="r col-pm" data-bueb-summe="minus">${formatBuebSumme(s.sum.minus, s.hat.minus)}</td>
+      <td class="r col-pm" data-bueb-summe="plus">${formatBuebSumme(s.sum.plus, s.hat.plus)}</td>
+      <td class="r" data-bueb-summe="kosten">${formatBuebSumme(s.sum.kosten, s.hat.kosten)}</td>
+      <td class="col-pruefe"></td>
+    </tr>`;
+}
+
+function aktualisiereBuebSumme() {
+  const paket = sammelnBueb();
+  Object.assign(stand.arten, paket);
+  const s = buebSpaltenSumme(paket);
+  const set = (spalte, text) => {
+    const el = document.querySelector(`[data-bueb-summe="${spalte}"]`);
+    if (el) el.textContent = text;
+  };
+  set("aufwand", formatEur(fromCents(s.aufwand)));
+  set("unveraendert", formatBuebSumme(s.sum.unveraendert, s.hat.unveraendert));
+  set("minus", formatBuebSumme(s.sum.minus, s.hat.minus));
+  set("plus", formatBuebSumme(s.sum.plus, s.hat.plus));
+  set("kosten", formatBuebSumme(s.sum.kosten, s.hat.kosten));
+}
+
 function buebEingabeAusDom(kostenartId) {
   const val = (spalte) => {
     const el = document.querySelector(`input[data-bueb-id="${kostenartId}"][data-bueb-spalte="${spalte}"]`);
@@ -324,10 +374,11 @@ function renderArten() {
       return `<input inputmode="decimal" class="${cls}" data-bueb-id="${r.kostenart_id}" data-bueb-spalte="${spalte}"${buebAttr} value="${show}" aria-label="${label} ${r.bezeichnung}">`;
     };
     const belegOffen = ui.zeileBelegOffen === r.kostenart_id;
+    const artKurz = BUEB_ART_KURZ[r.kostenart_id] || r.bezeichnung;
     return `<tr class="bueb-daten${aktiv}${quelle}" data-bueb-zeile="${r.kostenart_id}" data-bueb-beleg="${doc ? doc.id : ""}">
       <td class="col-konto">${r.konto}</td>
-      <td>
-        ${r.bezeichnung}
+      <td title="${r.bezeichnung}">
+        ${artKurz}
         <button type="button" class="beleg-zeile-btn" data-zeige-beleg="${doc ? doc.id : ""}" data-zeige-zeile="${r.kostenart_id}">Beleg: ${titelKurz}</button>
       </td>
       <td class="r" data-gleich-zelle="aufwand" data-label="Aufwand">${formatEur(r.aufwand)}</td>
@@ -347,12 +398,6 @@ function renderArten() {
     </tr>`;
   }).join("");
   const meldung = ui.meldung && String(ui.meldung.text || "").trim() ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
-  const buebSum = FALL.kostenartenrechnung.bueb.reduce((s, r) => ({
-    aufwand: s.aufwand + r.aufwand,
-    minus: s.minus + r.abgrenzung_minus,
-    plus: s.plus + r.abgrenzung_plus,
-    kosten: s.kosten + r.kosten,
-  }), { aufwand: 0, minus: 0, plus: 0, kosten: 0 });
   const artenAktion = actions(`
       <button type="button" class="btn" id="btnPruefeArten">BÜB prüfen</button>
       ${stand.arten.fertig ? `<button type="button" class="btn" data-go="stellen">Weiter zu den Kostenstellen</button>` : `<button type="button" class="btn ghost" id="btnArtenHint">Weiter zu den Kostenstellen</button>`}
@@ -375,7 +420,7 @@ function renderArten() {
       <div class="arbeitskopf">
         <div>
           <h3>Betriebsüberleitungsbogen</h3>
-          <p class="muted bueb-intro" style="font-size:12.5px;margin:0">Klick den Beleg zur Zeile. Trag unverändert oder die Abgrenzung ein (− raus, + hinein), dann prüfe die Zeile oder den Bogen. Ziel: ${formatEur(FALL.summen.selbstkosten, { withEuro: true })}.</p>
+          <p class="muted bueb-intro" style="font-size:12.5px;margin:0">Klick den Beleg zur Zeile. Unverändert oder Abgrenzung (− raus, + hinein), dann Zeile oder Bogen prüfen.</p>
         </div>
       </div>
       ${meldung}
@@ -383,7 +428,7 @@ function renderArten() {
       <table class="kette-tbl kette-kompakt bueb-tbl">
         <thead><tr><th class="col-konto">Konto</th><th>Art</th><th class="r">Aufwand</th><th class="r col-unv">unverändert</th><th class="r col-pm">−</th><th class="r col-pm">+</th><th class="r">Kosten</th><th class="col-pruefe"><span class="sr-only">Zeile prüfen</span></th></tr></thead>
         <tbody>${buebRows}
-          <tr class="sum"><td class="col-konto"></td><td>Summe</td><td class="r">${formatEur(buebSum.aufwand)}</td><td class="r col-unv"></td><td class="r col-pm">${formatEur(buebSum.minus)}</td><td class="r col-pm">${formatEur(buebSum.plus)}</td><td class="r">${formatEur(buebSum.kosten)}</td><td class="col-pruefe"></td></tr>
+          ${buebSummeHtml(stand.arten)}
         </tbody>
       </table>
       </div>
@@ -778,6 +823,7 @@ function nachGleichSpeichern(inp) {
   if (inp.dataset.bueb || inp.dataset.buebId) {
     Object.assign(stand.arten, sammelnBueb());
     save();
+    aktualisiereBuebSumme();
   }
 }
 
@@ -1006,6 +1052,7 @@ function setzeZugWert(feld, wert, inp) {
   if (el.dataset.feld) merkeBezugFelder();
   if (el.dataset.bueb || el.dataset.buebId) {
     Object.assign(stand.arten, sammelnBueb());
+    aktualisiereBuebSumme();
     const id = el.dataset.buebId || el.dataset.bueb;
     if (id && stand.arten.zeileStand?.[id]) {
       const zs = { ...stand.arten.zeileStand };
@@ -1066,8 +1113,9 @@ function bind() {
     inp.addEventListener("focus", () => { ui.aktivesFeld = inp.dataset.feld; markiereAktivesFeld(); });
   });
   document.querySelectorAll("input[data-bueb-id], input[data-bueb]").forEach((inp) => {
-    inp.addEventListener("change", () => { Object.assign(stand.arten, sammelnBueb()); save(); });
+    inp.addEventListener("change", () => { Object.assign(stand.arten, sammelnBueb()); save(); aktualisiereBuebSumme(); });
     inp.addEventListener("input", () => {
+      aktualisiereBuebSumme();
       const id = inp.dataset.buebId || inp.dataset.bueb;
       if (!id) return;
       if (stand.arten.zeileStand?.[id] || stand.arten.fertig) {
@@ -1207,7 +1255,7 @@ function bind() {
     hinten(buebZeileHinweis(z, test), test.fertig ? "ok" : "bad");
     ui.aktivesFeld = id;
     render();
-    document.querySelector(`.bueb-daten[data-bueb-zeile="${id}"]`)?.scrollIntoView({ block: "center" });
+    document.querySelector(`.bueb-daten[data-bueb-zeile="${id}"]`)?.scrollIntoView({ block: "nearest" });
   });
   const pa = $("#btnPruefeArten");
   if (pa) pa.onclick = () => {
@@ -1436,7 +1484,7 @@ export function vorbereiten(opts = {}) {
   return stand;
 }
 
-window.__kostenstrom = { vorbereiten, render, get stand() { return stand; }, FALL, loesungBezug, loesungArten, loesungStellen, loesungPreise, ART_SOLL, buebSollVon, pruefeBuebZeile, naechstesOffenesMaterial, bewerteZug, belegeBezug, belegeArten, pruefeBelegsummen, sperrGrund, hinweisStationOffen, offeneMaterialien, pruefeGleichFeld, istGleichFeld, sollKetteMaterial, starteGleichKette, starteGleichBueb, setReducedMotion: (an) => { ui.reducedMotion = !!an; document.body.classList.toggle('reduced', !!(reduced || ui.reducedMotion)); } };
+window.__kostenstrom = { vorbereiten, render, get stand() { return stand; }, FALL, loesungBezug, loesungArten, loesungStellen, loesungPreise, ART_SOLL, buebSollVon, pruefeBuebZeile, buebSpaltenSumme, naechstesOffenesMaterial, bewerteZug, belegeBezug, belegeArten, pruefeBelegsummen, sperrGrund, hinweisStationOffen, offeneMaterialien, pruefeGleichFeld, istGleichFeld, sollKetteMaterial, starteGleichKette, starteGleichBueb, setReducedMotion: (an) => { ui.reducedMotion = !!an; document.body.classList.toggle('reduced', !!(reduced || ui.reducedMotion)); } };
 if (reduced) document.body.classList.add("reduced");
 if (!stand.station) stand.station = "start";
 render();

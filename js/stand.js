@@ -280,6 +280,24 @@ export function buebSollVon(z) {
   };
 }
 
+/** Summe der eingegebenen BÜB-Spalten in Cents. Leere Spalten: hat=false. */
+export function buebSpaltenSumme(paket = {}) {
+  const maps = { unveraendert: "buebUnveraendert", minus: "buebMinus", plus: "buebPlus", kosten: "buebKosten" };
+  const sum = { unveraendert: 0, minus: 0, plus: 0, kosten: 0 };
+  const hat = { unveraendert: false, minus: false, plus: false, kosten: false };
+  for (const z of FALL.kostenartenrechnung.bueb) {
+    for (const [spalte, key] of Object.entries(maps)) {
+      const got = parseBetrag((paket[key] || {})[z.kostenart_id]);
+      if (got != null) {
+        sum[spalte] += got;
+        hat[spalte] = true;
+      }
+    }
+  }
+  const aufwand = FALL.kostenartenrechnung.bueb.reduce((s, z) => s + (cents(z.aufwand) || 0), 0);
+  return { sum, hat, aufwand };
+}
+
 function betragOderLeerAlsNull(raw) {
   return parseBetrag(raw);
 }

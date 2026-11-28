@@ -13,6 +13,7 @@ import {
   artenAbschliessen,
   pruefeBuebZeile,
   buebSollVon,
+  buebSpaltenSumme,
   loesungStellen,
   stellenAbschliessen,
   pruefeStellen,
@@ -114,6 +115,29 @@ describe("Arten, Stellen, Träger", () => {
     assert.equal(buebSollVon(afa).hatAbgrenzung, true);
     assert.equal(pruefeBuebZeile(afa, { unveraendert: "", minus: 400, plus: 480, kosten: 480 }).fertig, true);
     assert.equal(pruefeBuebZeile(afa, { unveraendert: 400, minus: "", plus: "", kosten: 480 }).fertig, false);
+  });
+
+  it("summiert nur eingegebene BÜB-Beträge und lässt leere Spalten leer", () => {
+    const leer = buebSpaltenSumme({});
+    assert.equal(leer.hat.minus, false);
+    assert.equal(leer.hat.plus, false);
+    assert.equal(leer.hat.kosten, false);
+    assert.equal(fromCents(leer.aufwand), 12490);
+    const teil = buebSpaltenSumme({
+      buebUnveraendert: { miete: 500 },
+      buebMinus: { kalk_afa: 400 },
+      buebPlus: { kalk_afa: 480 },
+      buebKosten: { kalk_afa: 480 },
+    });
+    assert.equal(fromCents(teil.sum.unveraendert), 500);
+    assert.equal(fromCents(teil.sum.minus), 400);
+    assert.equal(fromCents(teil.sum.plus), 480);
+    assert.equal(fromCents(teil.sum.kosten), 480);
+    assert.equal(teil.hat.kosten, true);
+    const voll = buebSpaltenSumme(loesungArten());
+    assert.equal(fromCents(voll.sum.kosten), 13260);
+    assert.equal(fromCents(voll.sum.minus), 610);
+    assert.equal(fromCents(voll.sum.plus), 1380);
   });
 
   it("nimmt die Muster-Verteilung und die Zuschlagssätze an", () => {

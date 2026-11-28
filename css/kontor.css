@@ -565,6 +565,22 @@ tr.feld-aktiv input{border-color:var(--accent)}
 .arten-bueb-layout .bueb-tbl td.r, .arten-bueb-layout .bueb-tbl th.r{white-space:nowrap}
 .bueb-tbl .col-pruefe{width:1%;padding-left:4px;vertical-align:middle}
 .bueb-beleg-zeile{display:none}
+@media (min-width:901px){
+  .arten-bueb-layout .card.kette{max-height:none;overflow:visible;padding:8px 12px 6px}
+  .arten-bueb-layout .bueb-tbl-wrap{max-height:none;overflow:visible}
+  .arten-bueb-layout .bueb-tbl{margin-bottom:0}
+  .arten-bueb-layout .bueb-tbl thead th{position:static;box-shadow:none;padding:1px 4px}
+  .arten-bueb-layout .bueb-tbl td{padding:0 4px;line-height:1.2;vertical-align:middle}
+  .arten-bueb-layout .bueb-tbl tr.bueb-daten td{height:1.7rem}
+  .arten-bueb-layout .beleg-zeile-btn{display:inline;margin:0 0 0 7px;vertical-align:baseline}
+  .arten-bueb-layout .bueb-tbl tr.bueb-daten td:nth-child(2){white-space:nowrap}
+  .arten-bueb-layout .arbeitskopf{margin-bottom:4px}
+  .arten-bueb-layout .arbeitskopf h3{margin:0 0 2px}
+  .arten-bueb-layout .card.kette .meldung{margin:4px 0 6px}
+  .arten-bueb-layout + .actions{margin-top:6px}
+  main.inhalt:has(.arten-bueb-layout) .zeile-kopf{margin:0 0 6px}
+  main.inhalt:has(.arten-bueb-layout) .zeile-kopf h2{margin:0 0 2px}
+}
 @media (max-width:900px){
   .arten-zuordnung,.arten-bueb-layout{grid-template-columns:1fr}
   .arten-karten{max-height:none}
@@ -589,7 +605,8 @@ tr.feld-aktiv input{border-color:var(--accent)}
     width:auto;border:0;padding:3px 0;
   }
   .arten-bueb-layout .bueb-tbl tr.bueb-daten td.col-konto{font-size:11px;color:var(--muted);padding-bottom:0}
-  .arten-bueb-layout .bueb-tbl tr.bueb-daten td:nth-child(2){display:block;font-weight:700}
+  .arten-bueb-layout .bueb-tbl tr.bueb-daten td:nth-child(2){display:block;font-weight:700;white-space:normal}
+  .arten-bueb-layout .beleg-zeile-btn{display:block;margin:3px 0 0;max-width:none}
   .arten-bueb-layout .bueb-tbl tr.bueb-daten td[data-label]::before{
     content:attr(data-label);font-size:12px;color:var(--muted);font-weight:400;margin-right:auto;
   }
