@@ -375,6 +375,27 @@ def durchlauf(page, label, shots=False):
             lb, rb = tr.locator("td").nth(0).bounding_box(), tr.locator("td").nth(1).bounding_box()
             assert lb and rb, f"{label}: Summenzeile {i} nicht messbar"
             assert rb["x"] >= lb["x"] + lb["width"] - 1, f"{label}: Summe {i} steht nicht rechtsbündig neben der Bezeichnung"
+        leiste = page.locator("main.inhalt > .actions")
+        fbox = leiste.bounding_box()
+        bbox = miete.locator(".zeile-beleg-fach.offen").bounding_box()
+        assert fbox and bbox, f"{label}: Aktionsleiste oder Beleg nicht messbar"
+        if bbox["y"] + bbox["height"] > fbox["y"] + 2:
+            page.evaluate("""() => {
+              const fach = document.querySelector(".zeile-beleg-fach.offen");
+              const leiste = document.querySelector("main.inhalt > .actions");
+              if (!fach || !leiste) return;
+              const dy = fach.getBoundingClientRect().bottom - leiste.getBoundingClientRect().top;
+              if (dy > 0) window.scrollBy({ top: dy, left: 0, behavior: "instant" });
+            }""")
+            bbox = miete.locator(".zeile-beleg-fach.offen").bounding_box()
+            fbox = leiste.bounding_box()
+        assert bbox["y"] + bbox["height"] <= fbox["y"] + 2, f"{label}: Beleg ragt unter die Aktionsleiste"
+        reserve = page.evaluate("""() => {
+          const layout = document.querySelector(".arten-bueb-layout");
+          const leiste = document.querySelector("main.inhalt > .actions");
+          return { pad: parseFloat(getComputedStyle(layout).paddingBottom), h: leiste.getBoundingClientRect().height };
+        }""")
+        assert reserve["pad"] + 0.5 >= reserve["h"], f"{label}: padding-bottom ({reserve['pad']}) ist kleiner als die Leiste ({reserve['h']})"
     fuelle_bueb(page, reduced=True)
     # Zeile prüfen gibt Rückmeldung, ohne den ganzen Bogen zu verlangen
     page.locator("[data-pruefe-zeile='miete']").click()

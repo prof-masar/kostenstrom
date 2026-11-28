@@ -621,8 +621,9 @@ tr.feld-aktiv input{border-color:var(--accent)}
   .zeile-beleg-fach .rg-zahlung{margin:3px 0 1px}
   .zeile-beleg-fach .rg-fuss{margin:2px 0 0}
   .arten-bueb-layout .card.kette .meldung{top:4.6rem;z-index:6;background:var(--card);padding:4px 0;width:100%;box-sizing:border-box}
-  .arten-bueb-layout{padding-bottom:92px}
-  .arten-bueb-layout + .actions{position:sticky;bottom:0;z-index:8;background:var(--paper);padding-top:8px;padding-bottom:8px}
+  .arten-bueb-layout{padding-bottom:calc(7.5rem + env(safe-area-inset-bottom, 0px))}
+  .arten-bueb-layout + .actions{position:sticky;bottom:0;z-index:8;background:var(--paper);padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom, 0px))}
+  html:has(.arten-bueb-layout){scroll-padding-bottom:calc(7.5rem + env(safe-area-inset-bottom, 0px))}
   .arten-bueb-layout .bueb-tbl thead{display:none}
   .arten-bueb-layout .bueb-tbl,
   .arten-bueb-layout .bueb-tbl tbody,

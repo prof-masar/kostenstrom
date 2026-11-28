@@ -117,6 +117,48 @@ function actions(html) {
   return `<div class="actions">${html}</div>`;
 }
 
+function aktionsleisteHoehe() {
+  const leiste = document.querySelector("main.inhalt > .actions");
+  return leiste ? Math.ceil(leiste.getBoundingClientRect().height) : 0;
+}
+
+function reserviereAktionsleiste() {
+  const layout = document.querySelector(".arten-bueb-layout");
+  const leiste = document.querySelector("main.inhalt > .actions");
+  if (!layout || !leiste) {
+    document.documentElement.style.removeProperty("scroll-padding-bottom");
+    return 0;
+  }
+  const h = aktionsleisteHoehe();
+  layout.style.paddingBottom = `${h}px`;
+  document.documentElement.style.scrollPaddingBottom = `${h}px`;
+  return h;
+}
+
+function scrolleFreiVonLeiste(el) {
+  if (!el) return;
+  const leisteH = reserviereAktionsleiste();
+  const r = el.getBoundingClientRect();
+  const sichtUnten = window.innerHeight - leisteH;
+  let sichtOben = 0;
+  if (window.matchMedia("(max-width: 900px)").matches) {
+    const kopf = document.querySelector(".arten-bueb-layout .arbeitskopf");
+    const msg = document.querySelector(".arten-bueb-layout .meldung");
+    if (kopf) sichtOben = Math.max(sichtOben, kopf.getBoundingClientRect().bottom);
+    if (msg) sichtOben = Math.max(sichtOben, msg.getBoundingClientRect().bottom);
+    sichtOben = Math.max(0, sichtOben);
+  }
+  const sichtH = Math.max(0, sichtUnten - sichtOben);
+  let dy = 0;
+  if (r.height <= sichtH) {
+    if (r.bottom > sichtUnten) dy = r.bottom - sichtUnten;
+    if (r.top - dy < sichtOben) dy = r.top - sichtOben;
+  } else {
+    dy = r.top - sichtOben;
+  }
+  if (Math.abs(dy) >= 1) window.scrollBy({ top: dy, left: 0, behavior: "instant" });
+}
+
 const STATION_KURZ = { start: "Überblick", bezug: "Bezug", arten: "Arten", stellen: "Stellen", traeger: "Träger", ende: "Ergebnis" };
 
 function fluss() {
@@ -1223,8 +1265,15 @@ function bind() {
     ui.zugHinweis = null;
     save();
     render();
-    const ziel = document.querySelector(`.bueb-daten[data-bueb-zeile="${ui.aktivesFeld}"]`);
-    if (ziel) ziel.scrollIntoView({ block: "nearest" });
+    const fach = ui.zeileBelegOffen
+      ? document.querySelector(`.bueb-daten[data-bueb-zeile="${ui.zeileBelegOffen}"] .zeile-beleg-fach.offen`)
+      : null;
+    if (fach && window.matchMedia("(max-width: 900px)").matches) {
+      scrolleFreiVonLeiste(fach);
+    } else {
+      const ziel = document.querySelector(`.bueb-daten[data-bueb-zeile="${ui.aktivesFeld}"]`);
+      if (ziel) ziel.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
   });
   document.querySelectorAll("[data-pruefe-zeile]").forEach((b) => b.onclick = () => {
     Object.assign(stand.arten, sammelnBueb());
@@ -1403,6 +1452,13 @@ function bind() {
       render();
     }
   };
+
+  reserviereAktionsleiste();
+}
+
+if (!window.__kostenstromLeisteReserve) {
+  window.__kostenstromLeisteReserve = true;
+  window.addEventListener("resize", reserviereAktionsleiste);
 }
 
 function fuelleLoesung() {
