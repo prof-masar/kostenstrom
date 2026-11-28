@@ -358,7 +358,6 @@ function renderArten() {
     };
     const testZ = standZ ? pruefeBuebZeile(r, eingabe) : null;
     const istOk = standZ === "ok";
-    const haken = istOk ? `<span class="haken" aria-hidden="true">✓</span>` : "";
     const quelle = doc && doc.id === ui.artenBeleg ? " zeile-quelle" : "";
     const aktiv = ui.aktivesFeld === r.kostenart_id ? " feld-aktiv" : "";
     const titelKurz = doc ? belegTitelKurz(doc) : "Beleg";
@@ -386,8 +385,8 @@ function renderArten() {
       <td class="r col-unv" data-label="unverändert">${feld("unveraendert", "Unverändert")}</td>
       <td class="r col-pm" data-gleich-zelle="minus" data-label="−">${feld("minus", "Abgrenzung minus")}</td>
       <td class="r col-pm" data-gleich-zelle="plus" data-label="+">${feld("plus", "Abgrenzung plus")}</td>
-      <td class="r" data-label="Kosten"><span class="feld-wrap">${feld("kosten", "Kosten")}<button type="button" class="btn-gleich" data-gleich-bueb-btn="${r.kostenart_id}" aria-label="Kosten ${r.bezeichnung} rechnen">=</button>${haken}</span></td>
-      <td class="col-pruefe"><button type="button" class="btn ghost btn-zeile-pruefe" data-pruefe-zeile="${r.kostenart_id}" aria-label="Zeile ${r.bezeichnung} prüfen"><span class="pruefe-haken" aria-hidden="true">✓</span><span class="pruefe-label">prüfen</span></button></td>
+      <td class="r" data-label="Kosten"><span class="feld-wrap">${feld("kosten", "Kosten")}<button type="button" class="btn-gleich" data-gleich-bueb-btn="${r.kostenart_id}" aria-label="Kosten ${r.bezeichnung} rechnen">=</button></span></td>
+      <td class="col-pruefe"><button type="button" class="btn${istOk ? "" : " ghost"} btn-zeile-pruefe${istOk ? " ok" : ""}" data-pruefe-zeile="${r.kostenart_id}" aria-label="Zeile ${r.bezeichnung} prüfen"><span class="pruefe-haken" aria-hidden="true">✓</span><span class="pruefe-label">${istOk ? "✓" : "prüfen"}</span></button></td>
       <td class="col-zeile-beleg">${doc ? `<div class="zeile-beleg-fach${belegOffen ? " offen" : ""}"><div class="beleg-stapel">${renderRechnung(doc)}</div></div>` : ""}</td>
     </tr>`;
   }).join("");
@@ -420,7 +419,7 @@ function renderArten() {
       ${meldung}
       <div class="bueb-tbl-wrap">
       <table class="kette-tbl kette-kompakt bueb-tbl">
-        <thead><tr><th class="col-konto">Konto</th><th>Art</th><th class="r">Aufwand</th><th class="r col-unv">unverändert</th><th class="r col-pm">−</th><th class="r col-pm">+</th><th class="r">Kosten</th><th class="col-pruefe"><span class="sr-only">Zeile prüfen</span></th><th class="col-zeile-beleg"><span class="sr-only">Beleg</span></th></tr></thead>
+        <thead><tr><th class="col-konto">Konto</th><th>Art</th><th class="r">Aufwand</th><th class="r col-unv" title="unverändert">unver.</th><th class="r col-pm">−</th><th class="r col-pm">+</th><th class="r">Kosten</th><th class="col-pruefe"><span class="sr-only">Zeile prüfen</span></th><th class="col-zeile-beleg"><span class="sr-only">Beleg</span></th></tr></thead>
         <tbody>${buebRows}
           ${buebSummeHtml(stand.arten)}
         </tbody>

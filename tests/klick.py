@@ -341,6 +341,10 @@ def durchlauf(page, label, shots=False):
         tbl = page.locator(".arten-bueb-layout .bueb-tbl")
         tbox = tbl.bounding_box()
         assert tbox and tbox["x"] + tbox["width"] <= cbox["x"] + cbox["width"] + 1, f"{label}: Tabelle ist breiter als die Karte"
+        unv = page.locator(".bueb-tbl thead th.col-unv").bounding_box()
+        minus = page.locator(".bueb-tbl thead th.col-pm").first.bounding_box()
+        assert unv and minus, f"{label}: Spaltenüberschriften unverändert/− nicht messbar"
+        assert unv["x"] + unv["width"] <= minus["x"] + 1, f"{label}: Überschrift unverändert überlappt mit −"
     # Beleg zur Zeile ist anklickbar und hebt den Beleg hervor
     btn_miete = page.locator("[data-zeige-beleg='beleg-miete']").first
     assert btn_miete.count(), f"{label}: Beleg-Knopf an der Zeile fehlt"
@@ -356,11 +360,27 @@ def durchlauf(page, label, shots=False):
         bbox = miete.locator(".zeile-beleg-fach.offen").bounding_box()
         assert mbox and bbox, f"{label}: geöffneter Beleg nicht messbar"
         assert bbox["y"] >= mbox["y"] - 1 and bbox["y"] + bbox["height"] <= mbox["y"] + mbox["height"] + 2, f"{label}: Beleg liegt nicht in der Miete-Karte"
+        pos = miete.locator(".zeile-beleg-fach.offen .rg-pos tbody tr").first
+        assert pos.count(), f"{label}: Positionstabelle im Miete-Beleg fehlt"
+        zellen = [pos.locator("td").nth(i).bounding_box() for i in range(pos.locator("td").count())]
+        assert len(zellen) >= 3 and all(zellen), f"{label}: Positionszellen nicht messbar"
+        for i, z in enumerate(zellen[1:], start=1):
+            assert z["x"] >= zellen[i - 1]["x"] + zellen[i - 1]["width"] - 1, f"{label}: Positionszelle {i} steht nicht in einer Zeile rechts daneben"
+            assert z["y"] < zellen[0]["y"] + zellen[0]["height"] and z["y"] + z["height"] > zellen[0]["y"], f"{label}: Positionszelle {i} liegt nicht in derselben Zeile"
+        for i in range(miete.locator(".zeile-beleg-fach.offen .rg-sum tr").count()):
+            tr = miete.locator(".zeile-beleg-fach.offen .rg-sum tr").nth(i)
+            assert tr.locator("td").count() >= 2, f"{label}: Summenzeile {i} hat keine zwei Spalten"
+            lb, rb = tr.locator("td").nth(0).bounding_box(), tr.locator("td").nth(1).bounding_box()
+            assert lb and rb, f"{label}: Summenzeile {i} nicht messbar"
+            assert rb["x"] >= lb["x"] + lb["width"] - 1, f"{label}: Summe {i} steht nicht rechtsbündig neben der Bezeichnung"
     fuelle_bueb(page, reduced=True)
     # Zeile prüfen gibt Rückmeldung, ohne den ganzen Bogen zu verlangen
     page.locator("[data-pruefe-zeile='miete']").click()
     page.wait_for_timeout(80)
     assert "ok" in (page.locator("input[data-bueb='miete']").evaluate("el => el.className")), f"{label}: Zeile prüfen markiert Miete nicht"
+    miete_zeile = page.locator(".bueb-daten[data-bueb-zeile='miete']")
+    assert miete_zeile.locator(".haken").count() == 0, f"{label}: nach dem Prüfen steht noch ein zweiter Haken neben dem Prüfen-Knopf"
+    assert "ok" in (miete_zeile.locator("[data-pruefe-zeile]").evaluate("el => el.className")), f"{label}: Prüfen-Knopf wird nach richtigem Prüfen nicht grün"
     page.locator("#btnPruefeArten").click()
     page.wait_for_timeout(1300 if shots else 400)
     sum_fertig = " ".join(page.locator("tr.bueb-summe").all_inner_texts()).replace("\u202f", " ").replace("\xa0", " ")
