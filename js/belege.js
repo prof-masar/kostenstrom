@@ -1,4 +1,5 @@
 /** Unterrichtsbelege zur Bäckerei Sonnberg. Alle Namen und Firmen sind erfunden.
+ *  UID und IBAN sind eindeutig ungültige Musternummern (ATU00000000, AT00 …), kein Firmenbuch.
  *  Beträge werden aus den Falldaten abgeleitet, damit die Kette unverändert bleibt.
  */
 import { FALL } from "./daten.js";
@@ -8,7 +9,7 @@ export const EMPFAENGER = {
   name: "Bäckerei Sonnberg e. U.",
   adresse: "Sonnberggasse 7",
   plzort: "1230 Wien",
-  uid: "ATU58239104",
+  uid: "ATU00000000",
 };
 
 export function ustCents(nettoCents, satz) {
@@ -59,8 +60,8 @@ const LIEFERANTEN = {
     name: "Mühlenhof Traisen e. U.",
     adresse: "Traisenweg 14",
     plzort: "3100 St. Pölten",
-    uid: "ATU68120415",
-    iban: "AT92 3200 0001 0814 2207",
+    uid: "ATU00000001",
+    iban: "AT00 0000 0000 0000 0001",
     nr: "RE-2026-1108",
     datum: "3. November 2026",
     lieferdatum: "3. November 2026",
@@ -69,8 +70,8 @@ const LIEFERANTEN = {
     name: "Kornkammer Pielach e. U.",
     adresse: "Pielachweg 8",
     plzort: "3212 Sitzenberg",
-    uid: "ATU70441829",
-    iban: "AT26 3300 0002 1190 4418",
+    uid: "ATU00000002",
+    iban: "AT00 0000 0000 0000 0002",
     nr: "RE-2026-4412",
     datum: "5. November 2026",
     lieferdatum: "5. November 2026",
@@ -79,8 +80,8 @@ const LIEFERANTEN = {
     name: "Sennerei Hochkogel e. U.",
     adresse: "Hochkogelstraße 9",
     plzort: "4645 Grünau im Almtal",
-    uid: "ATU61882340",
-    iban: "AT61 3400 0006 1882 3408",
+    uid: "ATU00000003",
+    iban: "AT00 0000 0000 0000 0003",
     nr: "SEN-2026-1107",
     datum: "7. November 2026",
     lieferdatum: "7. November 2026",
@@ -89,8 +90,8 @@ const LIEFERANTEN = {
     name: "Backzutaten Quelltal GmbH",
     adresse: "Ateliergasse 5",
     plzort: "1070 Wien",
-    uid: "ATU81226601",
-    iban: "AT17 2011 1000 5520 8812",
+    uid: "ATU00000004",
+    iban: "AT00 0000 0000 0000 0004",
     nr: "2026-0871",
     datum: "4. November 2026",
     lieferdatum: "4. November 2026",
@@ -108,8 +109,8 @@ const SPEDITEUR = {
   name: "Fuhrwerk Grabenhorst e. U.",
   adresse: "Lagerstraße 22",
   plzort: "2320 Schwechat",
-  uid: "ATU63008817",
-  iban: "AT51 2011 1000 6300 8817",
+  uid: "ATU00000005",
+  iban: "AT00 0000 0000 0000 0005",
 };
 
 const SPED_NR = {
@@ -441,7 +442,7 @@ export function belegeArten() {
     titel: "Rechnung",
     kostenartIds: ["hilfsstoffe"],
     typ: "rechnung",
-    lieferant: { name: "Pack und Pflege Steinfeld e. U.", adresse: "Steinfeldgasse 9", plzort: "2700 Wiener Neustadt", uid: "ATU77330021", iban: "AT28 3200 0007 7330 0219" },
+    lieferant: { name: "Pack und Pflege Steinfeld e. U.", adresse: "Steinfeldgasse 9", plzort: "2700 Wiener Neustadt", uid: "ATU00000006", iban: "AT00 0000 0000 0000 0006" },
     nr: "RE-26-5521",
     datum: "8. November 2026",
     positionen: [
@@ -478,7 +479,7 @@ export function belegeArten() {
     id: "beleg-energie",
     titel: "Energieabrechnung",
     kostenartIds: ["energie"],
-    lieferant: { name: "Stadtwerke Nebelbach AG", adresse: "Werkplatz 1", plzort: "2340 Mödling", uid: "ATU19930008", iban: "AT90 3200 0001 9930 0084" },
+    lieferant: { name: "Stadtwerke Nebelbach AG", adresse: "Werkplatz 1", plzort: "2340 Mödling", uid: "ATU00000007", iban: "AT00 0000 0000 0000 0007" },
     nr: "EA-2026-11-088",
     datum: "12. November 2026",
     positionen: [
@@ -496,7 +497,7 @@ export function belegeArten() {
     id: "beleg-miete",
     titel: "Mietvorschreibung",
     kostenartIds: ["miete"],
-    lieferant: { name: "Hausverwaltung Kahleneck GmbH", adresse: "Kahleneck 4", plzort: "1190 Wien", uid: "ATU44017725", iban: "AT33 2011 1000 4401 7725" },
+    lieferant: { name: "Hausverwaltung Kahleneck GmbH", adresse: "Kahleneck 4", plzort: "1190 Wien", uid: "ATU00000008", iban: "AT00 0000 0000 0000 0008" },
     nr: "MV-2026-11-17",
     datum: "2. November 2026",
     positionen: [
@@ -559,7 +560,7 @@ export function belegeArten() {
     id: "beleg-werbung",
     titel: "Rechnung",
     kostenartIds: ["werbung"],
-    lieferant: { name: "Druckatelier Blattwerk e. U.", adresse: "Blattgasse 3", plzort: "1110 Wien", uid: "ATU36621048", iban: "AT61 2011 1000 3662 1048" },
+    lieferant: { name: "Druckatelier Blattwerk e. U.", adresse: "Blattgasse 3", plzort: "1110 Wien", uid: "ATU00000009", iban: "AT00 0000 0000 0000 0009" },
     nr: "DR-26-1902",
     datum: "10. November 2026",
     positionen: [
@@ -576,7 +577,7 @@ export function belegeArten() {
     id: "beleg-fuhrpark",
     titel: "Rechnung",
     kostenartIds: ["fuhrpark_betrieb"],
-    lieferant: { name: "Werkstatt Auland e. U.", adresse: "Auland 16", plzort: "2351 Wiener Neudorf", uid: "ATU22814503", iban: "AT08 3200 0002 2814 5036" },
+    lieferant: { name: "Werkstatt Auland e. U.", adresse: "Auland 16", plzort: "2351 Wiener Neudorf", uid: "ATU00000010", iban: "AT00 0000 0000 0000 0010" },
     nr: "WA-26-0774",
     datum: "15. November 2026",
     positionen: [
