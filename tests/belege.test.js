@@ -8,6 +8,7 @@ import {
   bewerteZug,
   pruefeBelegsummen,
   ustCents,
+  EMPFAENGER,
 } from "../js/belege.js";
 import { ketteZeilenFuer } from "../js/stand.js";
 import { gleichKetteFuer, pruefeGleichFeld, sollKetteMaterial } from "../js/gleich.js";
@@ -183,5 +184,41 @@ describe("Verkürzte Bezugskalkulation", () => {
   it("lässt die Summe der Fertigungsmaterialien bei 4 000,00 €", () => {
     const sum = FALL.materialien.reduce((s, m) => s + cents(m.kette.einstandspreis), 0);
     assert.equal(sum, 400000);
+  });
+});
+
+describe("Muster-UID und Muster-IBAN sind eindeutig ungültig", () => {
+  function alleBelege() {
+    const docs = [...belegeArten()];
+    for (const m of FALL.materialien) docs.push(...belegeBezug(m.id).docs);
+    return docs;
+  }
+
+  it("verwendet nur Musternummern der Form ATU000000xx und AT00 0000 …", () => {
+    const uids = new Set();
+    const ibans = new Set();
+    function sammeln(wert) {
+      if (!wert || typeof wert !== "object") return;
+      if (typeof wert.uid === "string") uids.add(wert.uid);
+      if (typeof wert.iban === "string") ibans.add(wert.iban);
+      for (const v of Object.values(wert)) sammeln(v);
+    }
+    sammeln(EMPFAENGER);
+    for (const d of alleBelege()) sammeln(d);
+    assert.ok(uids.size >= 2, "zu wenige UIDs: " + [...uids]);
+    assert.ok(ibans.size >= 2, "zu wenige IBANs: " + [...ibans]);
+    for (const u of uids) {
+      assert.match(u, /^ATU000000\d\d$/, "keine Muster-UID: " + u);
+    }
+    for (const i of ibans) {
+      assert.match(i, /^AT00 0000 0000 0000 00\d\d$/, "keine Muster-IBAN: " + i);
+    }
+  });
+
+  it("enthält keine echte wirkende UID, IBAN oder Firmenbuchnummer", () => {
+    const roh = JSON.stringify(alleBelege()) + JSON.stringify(EMPFAENGER);
+    assert.equal(/ATU(?!000000)\d{8}/.test(roh), false);
+    assert.equal(/AT(?!00 )\d{2} \d{4}/.test(roh), false);
+    assert.equal(/\bFN\s*\d/.test(roh), false);
   });
 });
