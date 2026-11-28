@@ -644,10 +644,13 @@ tr.feld-aktiv input{border-color:var(--accent)}
   .arten-bueb-layout .bueb-tbl > tbody > tr.bueb-daten > td.col-pm,
   .arten-bueb-layout .bueb-tbl .col-pm{display:flex}
   .arten-bueb-layout .bueb-tbl tr.bueb-daten > td.col-pruefe{justify-content:flex-end;padding-top:6px}
-  .zeile-beleg-fach .rg-pos,
   .zeile-beleg-fach .rg-sum{display:table;table-layout:auto;width:100%;border-collapse:collapse}
-  .zeile-beleg-fach .rg-pos thead{display:table-header-group}
-  .zeile-beleg-fach .rg-pos tr,
+  .zeile-beleg-fach .rg-pos{display:block;width:100%;border-collapse:collapse}
+  .zeile-beleg-fach .rg-pos thead,
+  .zeile-beleg-fach .rg-pos tbody{display:block;width:100%}
+  .zeile-beleg-fach .rg-pos thead tr{display:flex;width:100%;align-items:baseline}
+  .zeile-beleg-fach .rg-pos thead th:first-child{flex:1 1 auto}
+  .zeile-beleg-fach .rg-pos thead th.r{flex:0 0 auto;min-width:4.2rem}
   .zeile-beleg-fach .rg-sum tr{display:table-row}
   .zeile-beleg-fach .rg-pos th,
   .zeile-beleg-fach .rg-pos td,
@@ -663,6 +666,13 @@ tr.feld-aktiv input{border-color:var(--accent)}
   .zeile-beleg-fach .rg-pos td.r,
   .zeile-beleg-fach .rg-pos th.r,
   .zeile-beleg-fach .rg-sum td.r{width:1%;white-space:nowrap;text-align:right;vertical-align:bottom}
+  .zeile-beleg-fach .rg-pos tbody tr{display:flex;flex-wrap:wrap;align-items:baseline}
+  .zeile-beleg-fach .rg-pos tbody td:first-child{
+    flex:1 0 100%;padding-bottom:0;border-bottom:0
+  }
+  .zeile-beleg-fach .rg-pos tbody td.r{
+    flex:1 1 auto;width:auto;margin-left:auto;padding-top:1px
+  }
   .zeile-beleg-fach .rg-sum td{border-bottom:0}
   .zeile-beleg-fach .rg-sum tr:last-child td{font-weight:700;border-top:1px solid var(--ink);padding-top:3px}
   .arten-bueb-layout .bueb-tbl tr.sum{display:none}

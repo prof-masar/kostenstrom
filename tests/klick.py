@@ -364,9 +364,11 @@ def durchlauf(page, label, shots=False):
         assert pos.count(), f"{label}: Positionstabelle im Miete-Beleg fehlt"
         zellen = [pos.locator("td").nth(i).bounding_box() for i in range(pos.locator("td").count())]
         assert len(zellen) >= 3 and all(zellen), f"{label}: Positionszellen nicht messbar"
-        for i, z in enumerate(zellen[1:], start=1):
-            assert z["x"] >= zellen[i - 1]["x"] + zellen[i - 1]["width"] - 1, f"{label}: Positionszelle {i} steht nicht in einer Zeile rechts daneben"
-            assert z["y"] < zellen[0]["y"] + zellen[0]["height"] and z["y"] + z["height"] > zellen[0]["y"], f"{label}: Positionszelle {i} liegt nicht in derselben Zeile"
+        assert zellen[0]["width"] >= 200, f"{label}: Positionsbezeichnung ist zu schmal ({zellen[0]['width']:.0f}px)"
+        betraege = zellen[1:]
+        for i, z in enumerate(betraege[1:], start=1):
+            assert z["x"] >= betraege[i - 1]["x"] + betraege[i - 1]["width"] - 1, f"{label}: Betragsspalte {i} steht nicht in einer Zeile rechts daneben"
+            assert abs(z["y"] - betraege[0]["y"]) <= 8, f"{label}: Betragsspalte {i} liegt nicht auf einer Linie mit den anderen Beträgen"
         for i in range(miete.locator(".zeile-beleg-fach.offen .rg-sum tr").count()):
             tr = miete.locator(".zeile-beleg-fach.offen .rg-sum tr").nth(i)
             assert tr.locator("td").count() >= 2, f"{label}: Summenzeile {i} hat keine zwei Spalten"
