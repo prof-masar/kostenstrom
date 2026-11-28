@@ -149,4 +149,12 @@ describe("=-Rechnung in der Kostenspalte des BÜB", () => {
       assert.equal(fromCents(r.ergebnis), Number(z.kosten), z.kostenart_id);
     }
   });
+
+  it("nimmt die eingegebene Abgrenzung, nicht still die Sollwerte", () => {
+    const z = FALL.kostenartenrechnung.bueb.find((r) => r.kostenart_id === "kalk_afa");
+    const leer = gleichBuebErgebnis(z, { minus: "", plus: "" });
+    assert.equal(fromCents(leer.ergebnis), Number(z.aufwand));
+    const voll = gleichBuebErgebnis(z, { minus: 400, plus: 480 });
+    assert.equal(fromCents(voll.ergebnis), Number(z.kosten));
+  });
 });

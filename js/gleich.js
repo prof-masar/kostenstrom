@@ -160,11 +160,18 @@ export function pruefeGleichFeld(werte, feld, soll, material) {
   return { ok: true, fehlt, falsch, hinweis: null, ergebnis, startCents, schritte: gleichSchritte(feld, material), problem: null };
 }
 
-/** Kostenspalte im BÜB: Aufwand − Abgrenzung + Abgrenzung. */
-export function gleichBuebErgebnis(zeile) {
+/** Kostenspalte im BÜB: Aufwand − eingegebene Abgrenzung + eingegebene Abgrenzung.
+ * Ohne eingabe (z. B. in den Tests mit Fallzeilen) gelten die Soll-Abgrenzungen. */
+export function gleichBuebErgebnis(zeile, eingabe) {
   if (!zeile) return { ok: false, ergebnis: null, schritte: [] };
   const startCents = cents(zeile.aufwand);
-  const ergebnis = startCents - cents(zeile.abgrenzung_minus || 0) + cents(zeile.abgrenzung_plus || 0);
+  const minus = eingabe
+    ? (parseBetrag(eingabe.minus) ?? 0)
+    : cents(zeile.abgrenzung_minus || 0);
+  const plus = eingabe
+    ? (parseBetrag(eingabe.plus) ?? 0)
+    : cents(zeile.abgrenzung_plus || 0);
+  const ergebnis = startCents - minus + plus;
   return {
     ok: true,
     ergebnis,

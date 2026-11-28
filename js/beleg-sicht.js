@@ -323,7 +323,7 @@ function renderIntern(doc, kompakt) {
   let body = "";
   if (doc.id === "beleg-afa") {
     body = `<table class="rg-pos">
-      <thead><tr><th>Anlage (Anteil November)</th><th class="r">AfA Buchhaltung €</th><th class="r">kalk. AfA €</th></tr></thead>
+      <thead><tr><th>Anlage (Anteil November)</th><th class="r">FiBu €</th><th class="r">kalk. €</th></tr></thead>
       <tbody>
         ${doc.zeilen.map((z) => `<tr><td>${esc(z.label)}</td><td class="r">${euro(z.fibu)}</td><td class="r">${euro(z.kalk)}</td></tr>`).join("")}
         <tr class="sum"><td>Summe</td>

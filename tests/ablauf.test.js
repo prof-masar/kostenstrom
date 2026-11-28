@@ -11,6 +11,8 @@ import {
   loesungBezug,
   loesungArten,
   artenAbschliessen,
+  pruefeBuebZeile,
+  buebSollVon,
   loesungStellen,
   stellenAbschliessen,
   pruefeStellen,
@@ -82,20 +84,36 @@ describe("Bezug und typischer Fehler", () => {
 });
 
 describe("Arten, Stellen, Träger", () => {
-  it("nimmt die richtige Zuordnung und den BÜB an", () => {
-    const { zuordnung, buebKosten } = loesungArten();
-    const r = artenAbschliessen(leererStand(), { zuordnung, buebKosten });
-    assert.equal(r.zuordnung.fertig, true);
+  it("nimmt den richtigen BÜB an, ohne vorherige Zuordnung", () => {
+    const r = artenAbschliessen(leererStand(), loesungArten());
     assert.equal(r.bueb.fertig, true);
     assert.equal(r.stand.stationFertig.arten, true);
+    assert.equal(r.stand.arten.buebKosten.fertigungsmaterial, 4000);
+    assert.equal(r.stand.arten.buebUnveraendert.fertigungsmaterial, 4000);
+    assert.equal(r.stand.arten.buebMinus.kalk_afa, 400);
+    assert.equal(r.stand.arten.buebPlus.kalk_afa, 480);
   });
 
-  it("lehnt die Spende als Kosten ab", () => {
-    const { zuordnung, buebKosten } = loesungArten();
-    zuordnung.spende = "kosten";
-    const r = artenAbschliessen(leererStand(), { zuordnung, buebKosten });
-    assert.equal(r.zuordnung.fertig, false);
-    assert.ok(r.zuordnung.falsch.includes("spende"));
+  it("lehnt die Spende als unveränderte Kosten ab", () => {
+    const loes = loesungArten();
+    loes.buebUnveraendert.spende = 150;
+    loes.buebMinus.spende = "";
+    loes.buebPlus.spende = "";
+    loes.buebKosten.spende = 150;
+    const r = artenAbschliessen(leererStand(), loes);
+    assert.equal(r.bueb.fertig, false);
+    assert.ok(r.bueb.falsch.includes("spende"));
+  });
+
+  it("unterscheidet unveränderte Zeilen von Abgrenzung", () => {
+    const miete = FALL.kostenartenrechnung.bueb.find((z) => z.kostenart_id === "miete");
+    const afa = FALL.kostenartenrechnung.bueb.find((z) => z.kostenart_id === "kalk_afa");
+    assert.equal(buebSollVon(miete).hatAbgrenzung, false);
+    assert.equal(pruefeBuebZeile(miete, { unveraendert: 500, minus: "", plus: "", kosten: 500 }).fertig, true);
+    assert.equal(pruefeBuebZeile(miete, { unveraendert: "", minus: "", plus: "", kosten: 500 }).fertig, false);
+    assert.equal(buebSollVon(afa).hatAbgrenzung, true);
+    assert.equal(pruefeBuebZeile(afa, { unveraendert: "", minus: 400, plus: 480, kosten: 480 }).fertig, true);
+    assert.equal(pruefeBuebZeile(afa, { unveraendert: 400, minus: "", plus: "", kosten: 480 }).fertig, false);
   });
 
   it("nimmt die Muster-Verteilung und die Zuschlagssätze an", () => {

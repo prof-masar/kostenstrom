@@ -77,7 +77,7 @@ export function leererStand() {
     freiAlle: false,
     beamer: false,
     bezug: Object.fromEntries(FALL.materialien.map((m) => [m.id, { werte: {}, fertig: false }])),
-    arten: { zuordnung: {}, buebKosten: {}, fertig: false },
+    arten: { zuordnung: {}, buebKosten: {}, buebUnveraendert: {}, buebMinus: {}, buebPlus: {}, zeileStand: {}, fertig: false },
     stellen: {
       primaer: {},
       umlagen: {},
@@ -154,7 +154,7 @@ export function hinweisStationOffen(stand, station) {
     if (offen.length) return `Noch offen: ${offen.join(", ")}. Prüfe zuerst alle vier Lieferungen.`;
     return "Prüfe zuerst alle vier Lieferungen der Bezugskalkulation.";
   }
-  if (station === "arten") return "Zuerst die Belege zuordnen und den BÜB prüfen.";
+  if (station === "arten") return "Zuerst den Betriebsüberleitungsbogen (BÜB) prüfen.";
   if (station === "stellen") return "Zuerst verteilen, umlegen und die vier Zuschlagssätze prüfen.";
   if (station === "traeger") return "Zuerst für jedes der drei Gebäcke einen Nettoverkaufspreis eintragen.";
   return `Zuerst ${STATION_TITEL[station] || station} abschließen.`;
@@ -264,47 +264,137 @@ export function pruefeZuordnung(zuordnung) {
   return { fehlt, falsch, fertig: fehlt.length === 0 && falsch.length === 0 };
 }
 
-export function pruefeBuebEingabe(buebKosten) {
-  const zeilen = FALL.kostenartenrechnung.bueb.map((z) => ({
-    ...z,
-    kosten: fromCents(parseBetrag(buebKosten[z.kostenart_id]) ?? NaN),
-  }));
-  // parse fail → kosten NaN → cents null-ish; treat as missing
+/** Sollwerte einer BÜB-Zeile: unverändert oder Abgrenzung (− / +) plus Kosten. */
+export function buebSollVon(z) {
+  const minus = cents(z.abgrenzung_minus || 0);
+  const plus = cents(z.abgrenzung_plus || 0);
+  const aufwand = cents(z.aufwand);
+  const kosten = cents(z.kosten);
+  const hatAbgrenzung = minus !== 0 || plus !== 0;
+  return {
+    unveraendert: hatAbgrenzung ? 0 : aufwand,
+    minus,
+    plus,
+    kosten,
+    hatAbgrenzung,
+  };
+}
+
+function betragOderLeerAlsNull(raw) {
+  return parseBetrag(raw);
+}
+
+/** Leere unverändert/−/+ gelten als 0. Die Kostenspalte muss gesetzt sein, auch bei 0. */
+export function pruefeBuebZeile(z, eingabe = {}) {
+  const soll = buebSollVon(z);
   const fehlt = [];
   const falsch = [];
+  const spalten = ["unveraendert", "minus", "plus", "kosten"];
+  for (const spalte of spalten) {
+    const got = betragOderLeerAlsNull(eingabe[spalte]);
+    const sollC = soll[spalte];
+    if (spalte === "kosten") {
+      if (got === null) fehlt.push(spalte);
+      else if (!gleicheCents(got, sollC)) falsch.push(spalte);
+      continue;
+    }
+    if (got === null) {
+      if (sollC !== 0) fehlt.push(spalte);
+    } else if (!gleicheCents(got, sollC)) {
+      falsch.push(spalte);
+    }
+  }
+  return { fehlt, falsch, fertig: fehlt.length === 0 && falsch.length === 0, soll };
+}
+
+export function buebZeileHinweis(z, test) {
+  if (!z) return "Schau in die Zeile.";
+  if (test?.fertig) return "Die Zeile stimmt.";
+  const id = z.kostenart_id;
+  if (id === "spende") return "Die Spende ist betriebsfremd: Aufwand raus, Kosten 0.";
+  if (id === "kalk_afa") return "Buchhalterische AfA raus, kalkulatorische AfA hinein.";
+  if (id === "kalk_zinsen") return "Bankzinsen raus, kalkulatorische Zinsen hinein.";
+  if (id === "kalk_unternehmerlohn") return "Kein Aufwand in der Buchhaltung, der Unternehmerlohn kommt hinzu.";
+  if (test?.falsch?.includes("unveraendert") || test?.fehlt?.includes("minus") || test?.falsch?.includes("minus") || test?.falsch?.includes("plus")) {
+    if (!buebSollVon(z).hatAbgrenzung) return "Kein Abgrenzungsposten – der Betrag bleibt unverändert.";
+  }
+  if (!buebSollVon(z).hatAbgrenzung) return "Dieser Betrag bleibt unverändert: Aufwand gleich Kosten.";
+  return "Hier wird abgegrenzt, nicht unverändert übernommen.";
+}
+
+function buebEingabeVon(z, paket) {
+  const id = z.kostenart_id;
+  return {
+    unveraendert: paket.buebUnveraendert?.[id],
+    minus: paket.buebMinus?.[id],
+    plus: paket.buebPlus?.[id],
+    kosten: paket.buebKosten?.[id],
+  };
+}
+
+export function pruefeBuebEingabe(paket) {
+  const buebKosten = paket?.buebKosten || paket || {};
+  const norm = {
+    buebKosten,
+    buebUnveraendert: paket?.buebUnveraendert || {},
+    buebMinus: paket?.buebMinus || {},
+    buebPlus: paket?.buebPlus || {},
+  };
+  const fehlt = [];
+  const falsch = [];
+  const zeilen = {};
   for (const z of FALL.kostenartenrechnung.bueb) {
-    const got = parseBetrag(buebKosten[z.kostenart_id]);
-    if (got === null) fehlt.push(z.kostenart_id);
-    else if (!gleicheCents(got, cents(z.kosten))) falsch.push(z.kostenart_id);
+    const t = pruefeBuebZeile(z, buebEingabeVon(z, norm));
+    zeilen[z.kostenart_id] = t;
+    if (!t.fertig) {
+      if (t.fehlt.length) fehlt.push(z.kostenart_id);
+      if (t.falsch.length) falsch.push(z.kostenart_id);
+      if (!t.fehlt.length && !t.falsch.length) fehlt.push(z.kostenart_id);
+    }
   }
   const kontrolle = buebKontrolle(
     FALL.kostenartenrechnung.bueb.map((z) => ({
       ...z,
-      kosten: fehlt.includes(z.kostenart_id) && falsch.includes(z.kostenart_id)
-        ? 0
-        : fromCents(parseBetrag(buebKosten[z.kostenart_id]) ?? 0),
+      kosten: fromCents(parseBetrag(norm.buebKosten[z.kostenart_id]) ?? 0),
     })),
   );
-  return { fehlt, falsch, fertig: fehlt.length === 0 && falsch.length === 0, kontrolle };
+  return { fehlt, falsch, fertig: fehlt.length === 0 && falsch.length === 0, kontrolle, zeilen };
 }
 
-export function artenAbschliessen(stand, { zuordnung, buebKosten }) {
-  const z = pruefeZuordnung(zuordnung);
-  const b = pruefeBuebEingabe(buebKosten);
-  let next = { ...stand, arten: { ...stand.arten, zuordnung, buebKosten } };
-  if (!z.fertig || !b.fertig) {
-    const mark = JSON.stringify({ z: z.falsch, b: b.falsch, f: z.fehlt, g: b.fehlt });
+export function artenAbschliessen(stand, paket = {}) {
+  const buebKosten = paket.buebKosten || {};
+  const buebUnveraendert = paket.buebUnveraendert || {};
+  const buebMinus = paket.buebMinus || {};
+  const buebPlus = paket.buebPlus || {};
+  const b = pruefeBuebEingabe({ buebKosten, buebUnveraendert, buebMinus, buebPlus });
+  const zeileStand = { ...(stand.arten.zeileStand || {}) };
+  for (const z of FALL.kostenartenrechnung.bueb) {
+    zeileStand[z.kostenart_id] = b.zeilen[z.kostenart_id]?.fertig ? "ok" : "bad";
+  }
+  let next = {
+    ...stand,
+    arten: {
+      ...stand.arten,
+      buebKosten,
+      buebUnveraendert,
+      buebMinus,
+      buebPlus,
+      zeileStand,
+    },
+  };
+  if (!b.fertig) {
+    const mark = JSON.stringify({ b: b.falsch, g: b.fehlt });
     next = sterneAbziehen(next, "arten", "pruefen", mark);
-    next.arten = { ...next.arten, fertig: false, fehlerwerte: next.arten.fehlerwerte };
-    return { stand: next, zuordnung: z, bueb: b };
+    next.arten = { ...next.arten, fertig: false, zeileStand, fehlerwerte: next.arten.fehlerwerte };
+    return { stand: next, bueb: b };
   }
   next = {
     ...next,
-    arten: { ...next.arten, fertig: true },
+    arten: { ...next.arten, fertig: true, zeileStand },
     stationFertig: { ...next.stationFertig, arten: true },
     xp: xpNeu(stand, "arten", next.sterne.arten),
   };
-  return { stand: next, zuordnung: z, bueb: b };
+  return { stand: next, bueb: b };
 }
 
 export function sollPrimaerProzent(row) {
@@ -484,12 +574,18 @@ export function loesungBezug(materialId) {
 }
 
 export function loesungArten() {
-  const zuordnung = { ...ART_SOLL };
   const buebKosten = {};
+  const buebUnveraendert = {};
+  const buebMinus = {};
+  const buebPlus = {};
   for (const z of FALL.kostenartenrechnung.bueb) {
-    buebKosten[z.kostenart_id] = z.kosten;
+    const s = buebSollVon(z);
+    buebKosten[z.kostenart_id] = fromCents(s.kosten);
+    buebUnveraendert[z.kostenart_id] = s.hatAbgrenzung ? "" : fromCents(s.unveraendert);
+    buebMinus[z.kostenart_id] = s.minus ? fromCents(s.minus) : "";
+    buebPlus[z.kostenart_id] = s.plus ? fromCents(s.plus) : "";
   }
-  return { zuordnung, buebKosten };
+  return { buebKosten, buebUnveraendert, buebMinus, buebPlus };
 }
 
 export function loesungStellen() {

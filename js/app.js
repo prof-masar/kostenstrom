@@ -1,8 +1,8 @@
 import { FALL } from "./daten.js";
 import { formatEur, formatPct, parseBetrag, fromCents, cents, gleicheCents, formatEinstandJeZeile } from "./format.js";
 import { ustAufNvp, preisAmpel, UST_PROZENT, verteileProzent, prozenteSumme } from "./kalkulation.js";
-import { belegeBezug, belegeArten, bewerteZug, pruefeBelegsummen } from "./belege.js";
-import { renderRechnung, renderBelegStapel, renderArtenKarte, belegTitelKurz } from "./beleg-sicht.js";
+import { belegeBezug, belegeArten, belegArtenFuer, bewerteZug, pruefeBelegsummen } from "./belege.js";
+import { renderRechnung, renderBelegStapel, belegTitelKurz } from "./beleg-sicht.js";
 import { bindeZug, formatZugWert } from "./zug.js";
 import {
   STATIONEN, STATION_TITEL, HAUPTSTELLEN, STELLEN_ALLE, HILFSSTELLEN,
@@ -11,6 +11,7 @@ import {
   bezugAbschliessen, loesungBezug, pruefeBezug, naechstesOffenesMaterial,
   istBezugKurz, ketteZeilenFuer,
   artenAbschliessen, loesungArten, ART_SOLL,
+  buebSollVon, pruefeBuebZeile, buebZeileHinweis,
   stellenAbschliessen, loesungStellen, pruefeStellen,
   loesungPreise, monatsErgebnis, traegerAbschliessen, produktKalkulation,
   sollKette,
@@ -47,19 +48,15 @@ const KETTE_ZEILEN = [
   ["eigene_bezugsspesen", "+ eigene Bezugsspesen"],
   ["einstandspreis", "= Einstandspreis"],
 ];
-const ART_ZONEN = [
-  ["kosten", "Kosten, unverändert", "Der Betrag aus der Buchhaltung ist auch der Kostenbetrag."],
-  ["bueb", "Abgrenzung (BÜB)", "Etwas geht raus, etwas anderes kommt hinzu."],
-  ["aufwand", "Nur Aufwand, keine Kosten", "Gehört nicht in die Kostenrechnung."],
-];
-
 let stand = laden();
 let ui = {
   ansicht: "schueler", // or lehrer
   materialId: stand.bezugMaterial && stand.bezug[stand.bezugMaterial] ? stand.bezugMaterial : FALL.materialien[0].id,
   stellenZeile: FALL.bab.primaer[0].kostenart_id,
   stellenPhase: "primaer", // primaer | umlage | saetze
-  artenPhase: "zuordnung", // zuordnung | bueb
+  artenPhase: "bueb",
+  aktivesBuebSpalte: "kosten",
+  zeileBelegOffen: null,
   umlageId: FALL.bab.umlagen[0].von,
   belegWahl: null,
   meldung: null,
@@ -197,7 +194,7 @@ function erstesLeeresFeld(sel) {
 function markiereAktivesFeld() {
   document.querySelectorAll("tr.feld-aktiv").forEach((tr) => tr.classList.remove("feld-aktiv"));
   if (!ui.aktivesFeld) return;
-  const inp = document.querySelector(`[data-feld="${ui.aktivesFeld}"]`) || document.querySelector(`[data-bueb="${ui.aktivesFeld}"]`);
+  const inp = document.querySelector(`[data-feld="${ui.aktivesFeld}"]`) || document.querySelector(`input[data-bueb-id="${ui.aktivesFeld}"][data-bueb-spalte="${ui.aktivesBuebSpalte || "kosten"}"]`) || document.querySelector(`[data-bueb="${ui.aktivesFeld}"]`);
   if (inp) {
     const tr = inp.closest("tr");
     if (tr) tr.classList.add("feld-aktiv");
@@ -279,46 +276,77 @@ function renderBezug() {
   </main>`;
 }
 
+function buebKartenWert(mapName, id) {
+  return formatEingabe((stand.arten[mapName] || {})[id]);
+}
+
+function buebEingabeAusDom(kostenartId) {
+  const val = (spalte) => {
+    const el = document.querySelector(`input[data-bueb-id="${kostenartId}"][data-bueb-spalte="${spalte}"]`);
+    if (el) return el.value;
+    const maps = { unveraendert: "buebUnveraendert", minus: "buebMinus", plus: "buebPlus", kosten: "buebKosten" };
+    return (stand.arten[maps[spalte]] || {})[kostenartId];
+  };
+  return { unveraendert: val("unveraendert"), minus: val("minus"), plus: val("plus"), kosten: val("kosten") };
+}
+
 function renderArten() {
-  const z = stand.arten.zuordnung || {};
   const docs = belegeArten();
-  const nochDocs = docs.filter((d) => (d.kostenartIds || []).some((id) => !z[id]));
-  const zonen = ART_ZONEN.map(([id, titel, erkl]) => {
-    const innenIds = FALL.kostenartenrechnung.bueb.filter((r) => z[r.kostenart_id] === id).map((r) => r.kostenart_id);
-    const innen = innenIds.map((kid) => {
-      const r = FALL.kostenartenrechnung.bueb.find((x) => x.kostenart_id === kid);
-      const doc = docs.find((d) => (d.kostenartIds || []).includes(kid));
-      return `<div class="beleg kompakt" style="cursor:default">${r.bezeichnung}<span class="muted"> · ${formatEur(r.aufwand, { withEuro: true })}</span></div>`;
-    }).join("") || `<p class="muted" style="font-size:13px">Hierhin ziehen oder zuerst eine Zeile, dann diese Fläche antippen.</p>`;
-    return `<div class="zone" data-zone="${id}"><h3>${titel}</h3><p class="muted zone-erkl">${erkl}</p>${innen}</div>`;
-  }).join("");
-  const karten = nochDocs.map((d) => {
-    const klon = { ...d };
-    // only unassigned handles
-    klon.kostenartIds = (d.kostenartIds || []).filter((id) => !z[id]);
-    const selected = klon.kostenartIds.includes(ui.belegWahl);
-    return renderArtenKarte(klon, selected);
-  }).join("");
+  if (!docs.some((d) => d.id === ui.artenBeleg)) ui.artenBeleg = "beleg-lohn";
+  const aktivDoc = docs.find((d) => d.id === ui.artenBeleg) || docs[0];
+  const zeileStand = stand.arten.zeileStand || {};
   const buebRows = FALL.kostenartenrechnung.bueb.map((r) => {
-    const val = stand.arten.buebKosten?.[r.kostenart_id];
-    const show = formatEingabe(val);
-    const eing = typeof val === "number" && Number.isFinite(val) ? cents(val) : parseBetrag(val);
-    const istOk = eing != null && gleicheCents(eing, cents(r.kosten));
-    const istFalsch = eing != null && !istOk && (stand.arten.geprueft || ui.meldung);
-    const cls = istOk ? "ok" : istFalsch ? "bad" : "";
+    const doc = belegArtenFuer(r.kostenart_id);
+    const standZ = zeileStand[r.kostenart_id];
+    const maps = { unveraendert: "buebUnveraendert", minus: "buebMinus", plus: "buebPlus", kosten: "buebKosten" };
+    const eingabe = {
+      unveraendert: (stand.arten.buebUnveraendert || {})[r.kostenart_id],
+      minus: (stand.arten.buebMinus || {})[r.kostenart_id],
+      plus: (stand.arten.buebPlus || {})[r.kostenart_id],
+      kosten: (stand.arten.buebKosten || {})[r.kostenart_id],
+    };
+    const testZ = standZ ? pruefeBuebZeile(r, eingabe) : null;
+    const istOk = standZ === "ok";
     const haken = istOk ? `<span class="haken" aria-hidden="true">✓</span>` : "";
+    const quelle = doc && doc.id === ui.artenBeleg ? " zeile-quelle" : "";
     const aktiv = ui.aktivesFeld === r.kostenart_id ? " feld-aktiv" : "";
-    return `<tr class="${aktiv.trim()} gleich-zeile" data-bueb-zeile="${r.kostenart_id}">
+    const titelKurz = doc ? belegTitelKurz(doc) : "Beleg";
+    const clsFuer = (spalte, show) => {
+      if (!standZ || !testZ) return "";
+      if (standZ === "ok") return (spalte === "kosten" || String(show || "").trim()) ? "ok" : "";
+      if (testZ.falsch.includes(spalte) || testZ.fehlt.includes(spalte)) return "bad";
+      return "";
+    };
+    const feld = (spalte, label) => {
+      const show = buebKartenWert(maps[spalte], r.kostenart_id);
+      const cls = clsFuer(spalte, show);
+      const buebAttr = spalte === "kosten" ? ` data-bueb="${r.kostenart_id}" data-gleich="bueb"` : "";
+      return `<input inputmode="decimal" class="${cls}" data-bueb-id="${r.kostenart_id}" data-bueb-spalte="${spalte}"${buebAttr} value="${show}" aria-label="${label} ${r.bezeichnung}">`;
+    };
+    const belegOffen = ui.zeileBelegOffen === r.kostenart_id;
+    return `<tr class="bueb-daten${aktiv}${quelle}" data-bueb-zeile="${r.kostenart_id}" data-bueb-beleg="${doc ? doc.id : ""}">
       <td class="col-konto">${r.konto}</td>
-      <td>${r.bezeichnung}<span class="nur-handy muted"><br><span data-gleich-zelle="minus">− ${formatEur(r.abgrenzung_minus)}</span> <span data-gleich-zelle="plus">+ ${formatEur(r.abgrenzung_plus)}</span></span></td>
-      <td class="r" data-gleich-zelle="aufwand">${formatEur(r.aufwand)}</td>
-      <td class="r col-pm" data-gleich-zelle="minus">${formatEur(r.abgrenzung_minus)}</td>
-      <td class="r col-pm" data-gleich-zelle="plus">${formatEur(r.abgrenzung_plus)}</td>
-      <td class="r"><span class="feld-wrap"><input inputmode="decimal" class="${cls}" data-bueb="${r.kostenart_id}" data-gleich="bueb" value="${show}" aria-label="Kosten ${r.bezeichnung}"><button type="button" class="btn-gleich" data-gleich-bueb-btn="${r.kostenart_id}" aria-label="Kosten ${r.bezeichnung} rechnen">=</button>${haken}</span></td>
+      <td>
+        ${r.bezeichnung}
+        <button type="button" class="beleg-zeile-btn" data-zeige-beleg="${doc ? doc.id : ""}" data-zeige-zeile="${r.kostenart_id}">Beleg: ${titelKurz}</button>
+      </td>
+      <td class="r" data-gleich-zelle="aufwand" data-label="Aufwand">${formatEur(r.aufwand)}</td>
+      <td class="r col-unv" data-label="unverändert">${feld("unveraendert", "Unverändert")}</td>
+      <td class="r col-pm" data-gleich-zelle="minus" data-label="−">${feld("minus", "Abgrenzung minus")}</td>
+      <td class="r col-pm" data-gleich-zelle="plus" data-label="+">${feld("plus", "Abgrenzung plus")}</td>
+      <td class="r" data-label="Kosten"><span class="feld-wrap">${feld("kosten", "Kosten")}<button type="button" class="btn-gleich" data-gleich-bueb-btn="${r.kostenart_id}" aria-label="Kosten ${r.bezeichnung} rechnen">=</button>${haken}</span></td>
+      <td class="col-pruefe"><button type="button" class="btn ghost btn-zeile-pruefe" data-pruefe-zeile="${r.kostenart_id}">prüfen</button></td>
+    </tr>
+    <tr class="bueb-beleg-zeile" data-bueb-beleg-row="${r.kostenart_id}">
+      <td colspan="8">
+        <details class="zeile-beleg"${belegOffen ? " open" : ""}>
+          <summary>Beleg zur Zeile: ${titelKurz}</summary>
+          <div class="beleg-stapel">${doc ? renderRechnung(doc) : ""}</div>
+        </details>
+      </td>
     </tr>`;
   }).join("");
   const meldung = ui.meldung && String(ui.meldung.text || "").trim() ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
-  const phase = ui.artenPhase || "zuordnung";
   const buebSum = FALL.kostenartenrechnung.bueb.reduce((s, r) => ({
     aufwand: s.aufwand + r.aufwand,
     minus: s.minus + r.abgrenzung_minus,
@@ -326,22 +354,10 @@ function renderArten() {
     kosten: s.kosten + r.kosten,
   }), { aufwand: 0, minus: 0, plus: 0, kosten: 0 });
   const artenAktion = actions(`
-      <button type="button" class="btn" id="btnPruefeArten">Zuordnung und BÜB prüfen</button>
+      <button type="button" class="btn" id="btnPruefeArten">BÜB prüfen</button>
       ${stand.arten.fertig ? `<button type="button" class="btn" data-go="stellen">Weiter zu den Kostenstellen</button>` : `<button type="button" class="btn ghost" id="btnArtenHint">Weiter zu den Kostenstellen</button>`}
     `);
-  const zuordnungCard = `<div class="card">
-      <div class="arbeitskopf">
-        <div>
-          <h3>Ordne die Belege zu</h3>
-          ${nochDocs.length ? `<p class="muted" style="margin:0;font-size:13px">Zieh den Beleg oder tippe zuerst eine Zeile, dann die Fläche rechts.</p>` : `<p class="muted" style="margin:0">Alle Belege sind zugeordnet.</p>`}
-        </div>
-        ${artenAktion}
-      </div>
-      ${nochDocs.length ? `<div class="arten-zuordnung"><div class="arten-karten">${karten}</div><div class="zonen">${zonen}</div></div>` : `<div class="zonen zonen-voll">${zonen}</div>`}
-    </div>`;
   const buebStempel = stand.arten.fertig ? `<div class="stempel-stimmt${ui.spieleOk ? " anim" : " ruhe"}" aria-hidden="true">Stimmt</div>` : "";
-  if (!docs.some((d) => d.id === ui.artenBeleg)) ui.artenBeleg = "beleg-lohn";
-  const aktivDoc = docs.find((d) => d.id === ui.artenBeleg) || docs[0];
   const tabs = docs.map((d) =>
     `<button type="button" class="beleg-tab${d.id === aktivDoc.id ? " on" : ""}" data-arten-beleg="${d.id}">${belegTitelKurz(d)}</button>`
   ).join("");
@@ -350,7 +366,7 @@ function renderArten() {
       <div class="beleg-tabs" role="tablist" aria-label="Belege">${tabs}</div>
       <details class="beleg-klapp" open>
         <summary>${belegTitelKurz(aktivDoc)}</summary>
-        <div class="beleg-stapel">${renderRechnung(aktivDoc)}</div>
+        <div class="beleg-stapel beleg-hervor">${renderRechnung(aktivDoc)}</div>
       </details>
       ${zugHinweisHtml()}
     </div>
@@ -358,33 +374,30 @@ function renderArten() {
       ${buebStempel}
       <div class="arbeitskopf">
         <div>
-          <h3>Betriebsüberleitungsbogen – Kostenspalte</h3>
-          <p class="muted" style="font-size:12.5px;margin:0">Betrag vom Beleg in die Kostenspalte ziehen oder eintippen. Rechne selbst oder tippe auf =. Ziel: ${formatEur(FALL.summen.selbstkosten, { withEuro: true })}.</p>
+          <h3>Betriebsüberleitungsbogen</h3>
+          <p class="muted bueb-intro" style="font-size:12.5px;margin:0">Klick den Beleg zur Zeile. Trag unverändert oder die Abgrenzung ein (− raus, + hinein), dann prüfe die Zeile oder den Bogen. Ziel: ${formatEur(FALL.summen.selbstkosten, { withEuro: true })}.</p>
         </div>
       </div>
-      <div style="overflow:auto">
+      ${meldung}
+      <div class="bueb-tbl-wrap">
       <table class="kette-tbl kette-kompakt bueb-tbl">
-        <thead><tr><th class="col-konto">Konto</th><th>Art</th><th class="r">Aufwand</th><th class="r col-pm">−</th><th class="r col-pm">+</th><th class="r">Kosten</th></tr></thead>
+        <thead><tr><th class="col-konto">Konto</th><th>Art</th><th class="r">Aufwand</th><th class="r col-unv">unverändert</th><th class="r col-pm">−</th><th class="r col-pm">+</th><th class="r">Kosten</th><th class="col-pruefe"><span class="sr-only">Zeile prüfen</span></th></tr></thead>
         <tbody>${buebRows}
-          <tr class="sum"><td class="col-konto"></td><td>Summe</td><td class="r">${formatEur(buebSum.aufwand)}</td><td class="r col-pm">${formatEur(buebSum.minus)}</td><td class="r col-pm">${formatEur(buebSum.plus)}</td><td class="r">${formatEur(buebSum.kosten)}</td></tr>
+          <tr class="sum"><td class="col-konto"></td><td>Summe</td><td class="r">${formatEur(buebSum.aufwand)}</td><td class="r col-unv"></td><td class="r col-pm">${formatEur(buebSum.minus)}</td><td class="r col-pm">${formatEur(buebSum.plus)}</td><td class="r">${formatEur(buebSum.kosten)}</td><td class="col-pruefe"></td></tr>
         </tbody>
       </table>
       </div>
-      ${meldung}
     </div>
   </div>`;
   return `<main class="inhalt">
     <div class="zeile-kopf">
       <div>
         <h2 style="font-family:'Playfair Local',Georgia,serif;margin:4px 0">Kostenartenrechnung</h2>
-        <p class="muted" style="margin:0">Welche Beträge sind Kosten? Spenden bleiben außen, der Unternehmerlohn gehört hinein.</p>
-      </div>
-      <div class="pills">
-        <button type="button" class="pill${phase==="zuordnung"?" on":""}" data-arten-phase="zuordnung">1. Zuordnen</button>
-        <button type="button" class="pill${phase==="bueb"?" on":""}" data-arten-phase="bueb">2. Betriebsüberleitungsbogen</button>
+        <p class="muted" style="margin:0">Welche Beträge sind Kosten? Unverändert übernehmen, oder abgrenzen: neutral raus, kalkulatorisch hinein.</p>
       </div>
     </div>
-    ${phase === "bueb" ? buebCard + artenAktion : zuordnungCard}
+    ${buebCard}
+    ${artenAktion}
   </main>`;
 }
 
@@ -762,12 +775,9 @@ function nachGleichSpeichern(inp) {
     const test = pruefeBezug(stand, ui.materialId, sammelnBezug());
     setzeGleichHaken(inp, test.ok.includes(inp.dataset.feld));
   }
-  if (inp.dataset.bueb) {
-    stand.arten.buebKosten = sammelnBueb();
+  if (inp.dataset.bueb || inp.dataset.buebId) {
+    Object.assign(stand.arten, sammelnBueb());
     save();
-    const r = FALL.kostenartenrechnung.bueb.find((z) => z.kostenart_id === inp.dataset.bueb);
-    const got = parseBetrag(inp.value);
-    setzeGleichHaken(inp, !!(r && got != null && gleicheCents(got, cents(r.kosten))));
   }
 }
 
@@ -825,7 +835,7 @@ function starteGleichKette(feld) {
 function starteGleichBueb(kostenartId) {
   if (gleichLauf) return;
   const zeile = FALL.kostenartenrechnung.bueb.find((z) => z.kostenart_id === kostenartId);
-  const r = gleichBuebErgebnis(zeile);
+  const r = gleichBuebErgebnis(zeile, buebEingabeAusDom(kostenartId));
   ui.aktivesFeld = kostenartId;
   markiereAktivesFeld();
   if (!r.ok) return;
@@ -918,9 +928,25 @@ function sammelnBezug() {
 }
 
 function sammelnBueb() {
-  const o = { ...(stand.arten.buebKosten || {}) };
-  document.querySelectorAll("[data-bueb]").forEach((inp) => { o[inp.dataset.bueb] = inp.value; });
-  return o;
+  const paket = {
+    buebKosten: { ...(stand.arten.buebKosten || {}) },
+    buebUnveraendert: { ...(stand.arten.buebUnveraendert || {}) },
+    buebMinus: { ...(stand.arten.buebMinus || {}) },
+    buebPlus: { ...(stand.arten.buebPlus || {}) },
+  };
+  document.querySelectorAll("input[data-bueb-id][data-bueb-spalte]").forEach((inp) => {
+    const id = inp.dataset.buebId;
+    const sp = inp.dataset.buebSpalte;
+    if (sp === "kosten") paket.buebKosten[id] = inp.value;
+    else if (sp === "unveraendert") paket.buebUnveraendert[id] = inp.value;
+    else if (sp === "minus") paket.buebMinus[id] = inp.value;
+    else if (sp === "plus") paket.buebPlus[id] = inp.value;
+  });
+  // ältere Felder ohne Spalte: nur Kostenspalte
+  document.querySelectorAll("input[data-bueb]:not([data-bueb-spalte])").forEach((inp) => {
+    paket.buebKosten[inp.dataset.bueb] = inp.value;
+  });
+  return paket;
 }
 
 function sammelnSaetze() {
@@ -963,7 +989,12 @@ function gehen(id) {
 
 function sucheZugFeld(name) {
   if (!name) return null;
-  return document.querySelector(`[data-feld="${name}"]`) || document.querySelector(`[data-bueb="${name}"]`);
+  const kette = document.querySelector(`[data-feld="${name}"]`);
+  if (kette) return kette;
+  const spalte = ui.aktivesBuebSpalte || "kosten";
+  const gezielt = document.querySelector(`input[data-bueb-id="${name}"][data-bueb-spalte="${spalte}"]`);
+  if (gezielt) return gezielt;
+  return document.querySelector(`[data-bueb="${name}"]`);
 }
 
 function setzeZugWert(feld, wert, inp) {
@@ -973,14 +1004,23 @@ function setzeZugWert(feld, wert, inp) {
   ui.aktivesFeld = feld;
   ui.zugHinweis = null;
   if (el.dataset.feld) merkeBezugFelder();
-  if (el.dataset.bueb) {
-    stand.arten.buebKosten = sammelnBueb();
+  if (el.dataset.bueb || el.dataset.buebId) {
+    Object.assign(stand.arten, sammelnBueb());
+    const id = el.dataset.buebId || el.dataset.bueb;
+    if (id && stand.arten.zeileStand?.[id]) {
+      const zs = { ...stand.arten.zeileStand };
+      delete zs[id];
+      stand.arten.zeileStand = zs;
+    }
     save();
   }
   el.classList.add("feld-aufleuchten");
-  const sel = el.dataset.feld ? "[data-feld]" : "[data-bueb]";
+  const sel = el.dataset.feld ? "[data-feld]" : "input[data-bueb-id], input[data-bueb]";
   const next = [...document.querySelectorAll(sel)].find((i) => i !== el && !String(i.value || "").trim());
-  if (next) ui.aktivesFeld = next.dataset.feld || next.dataset.bueb;
+  if (next) {
+    ui.aktivesFeld = next.dataset.feld || next.dataset.buebId || next.dataset.bueb;
+    if (next.dataset.buebSpalte) ui.aktivesBuebSpalte = next.dataset.buebSpalte;
+  }
   markiereAktivesFeld();
 }
 
@@ -1025,14 +1065,39 @@ function bind() {
     inp.addEventListener("change", merkeBezugFelder);
     inp.addEventListener("focus", () => { ui.aktivesFeld = inp.dataset.feld; markiereAktivesFeld(); });
   });
-  document.querySelectorAll("[data-bueb]").forEach((inp) => {
-    inp.addEventListener("change", () => { stand.arten.buebKosten = sammelnBueb(); save(); });
-    inp.addEventListener("focus", () => { ui.aktivesFeld = inp.dataset.bueb; markiereAktivesFeld(); });
+  document.querySelectorAll("input[data-bueb-id], input[data-bueb]").forEach((inp) => {
+    inp.addEventListener("change", () => { Object.assign(stand.arten, sammelnBueb()); save(); });
+    inp.addEventListener("input", () => {
+      const id = inp.dataset.buebId || inp.dataset.bueb;
+      if (!id) return;
+      if (stand.arten.zeileStand?.[id] || stand.arten.fertig) {
+        const zs = { ...(stand.arten.zeileStand || {}) };
+        delete zs[id];
+        stand.arten.zeileStand = zs;
+        if (stand.arten.fertig) {
+          stand.arten.fertig = false;
+          stand.stationFertig = { ...stand.stationFertig, arten: false };
+        }
+        save();
+        const tr = inp.closest("tr");
+        tr?.querySelectorAll("input").forEach((el) => { el.classList.remove("ok", "bad"); });
+        tr?.querySelector(".haken")?.remove();
+      }
+    });
+    inp.addEventListener("focus", () => {
+      ui.aktivesFeld = inp.dataset.buebId || inp.dataset.bueb;
+      ui.aktivesBuebSpalte = inp.dataset.buebSpalte || "kosten";
+      const tr = inp.closest("[data-bueb-beleg]");
+      const belegId = tr?.dataset.buebBeleg;
+      if (belegId) highlightArtenBeleg(belegId);
+      markiereAktivesFeld();
+    });
   });
-  document.querySelectorAll("input[data-feld], input[data-bueb]").forEach((inp) => {
+  document.querySelectorAll("input[data-feld], input[data-bueb-id], input[data-bueb]").forEach((inp) => {
     const tr = inp.closest("tr");
     if (tr) tr.addEventListener("click", () => {
-      ui.aktivesFeld = inp.dataset.feld || inp.dataset.bueb;
+      ui.aktivesFeld = inp.dataset.feld || inp.dataset.buebId || inp.dataset.bueb;
+      if (inp.dataset.buebSpalte) ui.aktivesBuebSpalte = inp.dataset.buebSpalte;
       markiereAktivesFeld();
     });
   });
@@ -1079,68 +1144,86 @@ function bind() {
   const bh = $("#btnBezugWeiterHint");
   if (bh) bh.onclick = () => { hinten(hinweisStationOffen(stand, "bezug"), "info"); render(); };
 
-  // Arten DND
-  document.querySelectorAll("[data-beleg]").forEach((el) => {
-    el.onclick = (ev) => { ev.stopPropagation(); ui.belegWahl = el.dataset.beleg; render(); };
-    el.addEventListener("dragstart", (ev) => {
-      ev.dataTransfer.setData("text/plain", el.dataset.beleg);
-      ui.belegWahl = el.dataset.beleg;
+  // Arten: Beleg zur Zeile hervorheben, Zeile oder ganzen Bogen prüfen
+  function highlightArtenBeleg(docId) {
+    ui.artenBeleg = docId;
+    document.querySelectorAll(".beleg-tab").forEach((tab) => {
+      tab.classList.toggle("on", tab.dataset.artenBeleg === docId);
     });
-  });
-  document.querySelectorAll(".arten-karte[data-beleg-doc]").forEach((el) => {
-    el.addEventListener("dragstart", (ev) => {
-      const ids = [...el.querySelectorAll("[data-beleg]")].map((x) => x.dataset.beleg).filter(Boolean);
-      ev.dataTransfer.setData("text/plain", ids.join(","));
-      if (ids[0]) ui.belegWahl = ids[0];
+    document.querySelectorAll(".bueb-daten").forEach((tr) => {
+      tr.classList.toggle("zeile-quelle", tr.dataset.buebBeleg === docId);
     });
-  });
-  document.querySelectorAll("[data-zone]").forEach((zone) => {
-    zone.addEventListener("dragover", (ev) => { ev.preventDefault(); zone.classList.add("ziel"); });
-    zone.addEventListener("dragleave", () => zone.classList.remove("ziel"));
-    zone.addEventListener("drop", (ev) => {
-      ev.preventDefault();
-      const raw = ev.dataTransfer.getData("text/plain") || ui.belegWahl || "";
-      const ids = String(raw).split(",").map((x) => x.trim()).filter(Boolean);
-      ids.forEach((id, i) => setzeZuordnung(id, zone.dataset.zone, i === ids.length - 1));
-    });
-    zone.addEventListener("click", () => {
-      if (ui.belegWahl) setzeZuordnung(ui.belegWahl, zone.dataset.zone);
-    });
-  });
-  function setzeZuordnung(id, zone, zeichnen = true) {
-    stand.arten.zuordnung = { ...stand.arten.zuordnung, [id]: zone };
-    ui.belegWahl = null;
-    save();
-    if (zeichnen) render();
+    const stapel = document.querySelector(".arten-bueb-layout .beleg-spalte .beleg-stapel");
+    const sum = document.querySelector(".arten-bueb-layout .beleg-spalte .beleg-klapp > summary");
+    const doc = belegeArten().find((d) => d.id === docId);
+    if (stapel && doc) {
+      stapel.classList.add("beleg-hervor");
+      stapel.innerHTML = renderRechnung(doc);
+      if (sum) sum.textContent = belegTitelKurz(doc);
+    }
   }
+
   document.querySelectorAll("[data-arten-beleg]").forEach((b) => b.onclick = () => {
-    stand.arten.buebKosten = sammelnBueb();
+    Object.assign(stand.arten, sammelnBueb());
     ui.artenBeleg = b.dataset.artenBeleg;
     ui.zugHinweis = null;
     save();
     render();
   });
-  document.querySelectorAll("[data-arten-phase]").forEach((b) => b.onclick = () => {
-    stand.arten.buebKosten = sammelnBueb();
-    ui.artenPhase = b.dataset.artenPhase;
-    ui.meldung = null;
+  document.querySelectorAll("[data-zeige-beleg]").forEach((b) => b.onclick = (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    Object.assign(stand.arten, sammelnBueb());
+    ui.artenBeleg = b.dataset.zeigeBeleg;
+    ui.zeileBelegOffen = b.dataset.zeigeZeile || ui.zeileBelegOffen;
+    ui.aktivesFeld = b.dataset.zeigeZeile || ui.aktivesFeld;
+    ui.zugHinweis = null;
     save();
     render();
+    const ziel = document.querySelector(`.bueb-daten[data-bueb-zeile="${ui.aktivesFeld}"]`);
+    if (ziel) ziel.scrollIntoView({ block: "nearest" });
+  });
+  document.querySelectorAll("details.zeile-beleg").forEach((el) => {
+    el.addEventListener("toggle", () => {
+      const row = el.closest("[data-bueb-beleg-row]");
+      const id = row?.dataset.buebBelegRow;
+      if (!id) return;
+      if (el.open) {
+        ui.zeileBelegOffen = id;
+        const tr = document.querySelector(`.bueb-daten[data-bueb-zeile="${id}"]`);
+        if (tr?.dataset.buebBeleg) ui.artenBeleg = tr.dataset.buebBeleg;
+      } else if (ui.zeileBelegOffen === id) {
+        ui.zeileBelegOffen = null;
+      }
+    });
+  });
+  document.querySelectorAll("[data-pruefe-zeile]").forEach((b) => b.onclick = () => {
+    Object.assign(stand.arten, sammelnBueb());
+    const id = b.dataset.pruefeZeile;
+    const z = FALL.kostenartenrechnung.bueb.find((r) => r.kostenart_id === id);
+    const test = pruefeBuebZeile(z, buebEingabeAusDom(id));
+    stand.arten.zeileStand = { ...(stand.arten.zeileStand || {}), [id]: test.fertig ? "ok" : "bad" };
+    save();
+    hinten(buebZeileHinweis(z, test), test.fertig ? "ok" : "bad");
+    ui.aktivesFeld = id;
+    render();
+    document.querySelector(`.bueb-daten[data-bueb-zeile="${id}"]`)?.scrollIntoView({ block: "center" });
   });
   const pa = $("#btnPruefeArten");
   if (pa) pa.onclick = () => {
-    const r = artenAbschliessen(stand, { zuordnung: stand.arten.zuordnung || {}, buebKosten: sammelnBueb() });
+    const r = artenAbschliessen(stand, sammelnBueb());
     stand = r.stand; save();
     let geradeRichtig = false;
-    if (r.zuordnung.fertig && r.bueb.fertig) {
+    if (r.bueb.fertig) {
       hinten("Der BÜB geht auf: 12 490 − 610 + 1 380 = 13 260.", "ok");
-      ui.artenPhase = "bueb";
       ui.spieleOk = true;
       geradeRichtig = true;
-    } else if (!r.zuordnung.fertig) hinten("Die Zuordnung stimmt noch nicht. Die Spende ist betriebsfremd – nur Aufwand, keine Kosten.", "bad");
-    else {
-      ui.artenPhase = "bueb";
-      hinten("Schau in die Kostenspalte. AfA und Zinsen werden abgegrenzt, der Unternehmerlohn kommt hinzu, die Spende bleibt 0.", "bad");
+    } else if (r.bueb.fehlt.length && !r.bueb.falsch.length) {
+      hinten("Es fehlen noch Beträge. Trag unverändert oder die Abgrenzung ein und prüfe die Zeile.", "info");
+    } else {
+      const erste = r.bueb.falsch[0] || r.bueb.fehlt[0];
+      const z = FALL.kostenartenrechnung.bueb.find((x) => x.kostenart_id === erste);
+      hinten(buebZeileHinweis(z, r.bueb.zeilen?.[erste]) + " Prüfe die markierten Zeilen.", "bad");
     }
     render();
     if (geradeRichtig) {
@@ -1345,7 +1428,7 @@ export function vorbereiten(opts = {}) {
   ui.zugHinweis = null;
   ui.aktivesFeld = null;
   if (station === "stellen") ui.stellenPhase = opts.phase || "primaer";
-  if (station === "arten") ui.artenPhase = opts.phase || (loesung ? "bueb" : "zuordnung");
+  if (station === "arten") ui.artenPhase = "bueb";
   if (opts.stellenZeile) ui.stellenZeile = opts.stellenZeile;
   if (opts.materialId) ui.materialId = opts.materialId;
   save();
@@ -1353,7 +1436,7 @@ export function vorbereiten(opts = {}) {
   return stand;
 }
 
-window.__kostenstrom = { vorbereiten, render, get stand() { return stand; }, FALL, loesungBezug, loesungArten, loesungStellen, loesungPreise, ART_SOLL, naechstesOffenesMaterial, bewerteZug, belegeBezug, belegeArten, pruefeBelegsummen, sperrGrund, hinweisStationOffen, offeneMaterialien, pruefeGleichFeld, istGleichFeld, sollKetteMaterial, starteGleichKette, starteGleichBueb, setReducedMotion: (an) => { ui.reducedMotion = !!an; document.body.classList.toggle('reduced', !!(reduced || ui.reducedMotion)); } };
+window.__kostenstrom = { vorbereiten, render, get stand() { return stand; }, FALL, loesungBezug, loesungArten, loesungStellen, loesungPreise, ART_SOLL, buebSollVon, pruefeBuebZeile, naechstesOffenesMaterial, bewerteZug, belegeBezug, belegeArten, pruefeBelegsummen, sperrGrund, hinweisStationOffen, offeneMaterialien, pruefeGleichFeld, istGleichFeld, sollKetteMaterial, starteGleichKette, starteGleichBueb, setReducedMotion: (an) => { ui.reducedMotion = !!an; document.body.classList.toggle('reduced', !!(reduced || ui.reducedMotion)); } };
 if (reduced) document.body.classList.add("reduced");
 if (!stand.station) stand.station = "start";
 render();

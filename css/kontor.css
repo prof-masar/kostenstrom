@@ -362,6 +362,7 @@ main.inhalt{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 @media (max-width:600px){
   .nur-handy{display:inline}
   .bueb-tbl .col-pm{display:none}
+  .arten-bueb-layout .bueb-tbl .col-pm{display:flex}
   .bueb-tbl input{width:5.8rem;padding:4px 6px}
   .bezug-layout .kette{padding-bottom:88px}
   .pills{padding-right:20px}
@@ -525,7 +526,7 @@ tr.feld-aktiv input{border-color:var(--accent)}
   border:1px solid var(--line);background:#fff;border-radius:3px;padding:2px 6px;cursor:pointer;font-family:inherit;
 }
 .beleg-griff:hover,.beleg-griff:focus-visible{border-color:var(--gold-dark);background:#FBF3DC}
-.arten-bueb-layout{display:grid;grid-template-columns:minmax(280px,0.95fr) 1.15fr;gap:12px;align-items:start}
+.arten-bueb-layout{display:grid;grid-template-columns:minmax(260px,32%) minmax(0,1fr);gap:10px;align-items:start}
 .beleg-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 8px}
 .beleg-tab{
   font-size:10px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;
@@ -533,16 +534,69 @@ tr.feld-aktiv input{border-color:var(--accent)}
 }
 .beleg-tab.on{background:var(--ink);color:var(--gold-hi);border-color:var(--ink)}
 .arten-bueb-layout .beleg-stapel{max-height:calc(100dvh - 280px)}
-.arten-bueb-layout .bueb-tbl{font-size:12.5px}
-.arten-bueb-layout .bueb-tbl th{padding:2px 5px}
-.arten-bueb-layout .bueb-tbl td{padding:1px 5px}
-.arten-bueb-layout .bueb-tbl input{width:6.4rem;padding:2px 6px;font-size:13px}
-.arten-bueb-layout .card.kette{max-height:calc(100dvh - 210px);overflow:auto}
+.arten-bueb-layout .bueb-tbl{font-size:12px;width:100%;table-layout:auto}
+.arten-bueb-layout .bueb-tbl th{padding:2px 4px}
+.arten-bueb-layout .bueb-tbl td{padding:1px 4px}
+.arten-bueb-layout .bueb-tbl input{width:4.6rem;padding:2px 4px;font-size:12px}
+.arten-bueb-layout .card.kette{max-height:calc(100dvh - 200px);overflow:auto;min-width:0}
+.arten-bueb-layout .bueb-tbl-wrap{overflow:auto;max-height:calc(100dvh - 280px)}
+.arten-bueb-layout .bueb-tbl thead th{position:sticky;top:0;background:#FFFEFA;z-index:2;box-shadow:0 1px 0 var(--line)}
+.arten-bueb-layout .card.kette .meldung{margin:8px 0 10px;position:sticky;top:0;z-index:5;background:inherit}
 .arten-bueb-layout + .actions,.arten-bueb-aktion{grid-column:1/-1}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.beleg-zeile-btn{
+  display:block;margin-top:3px;padding:0;border:0;background:none;
+  color:var(--gold-dark);font:inherit;font-size:11px;font-weight:700;
+  letter-spacing:.03em;cursor:pointer;text-align:left;
+}
+.beleg-zeile-btn:hover,.beleg-zeile-btn:focus-visible{text-decoration:underline}
+.bueb-daten.zeile-quelle td{background:#FBF3DC}
+.beleg-stapel.beleg-hervor{
+  outline:2px solid var(--gold);
+  box-shadow:0 0 0 3px rgba(201,162,74,.28);
+  border-radius:6px;
+}
+.arten-bueb-layout .bueb-tbl .col-unv input,
+.arten-bueb-layout .bueb-tbl .col-pm input{width:4.5rem;padding:2px 4px}
+.btn-zeile-pruefe{padding:2px 7px;font-size:11px;margin:0;white-space:nowrap}
+.beleg-zeile-btn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:16rem}
+.arten-bueb-layout .feld-wrap{gap:3px}
+.arten-bueb-layout .bueb-tbl .col-konto{white-space:nowrap}
+.arten-bueb-layout .bueb-tbl td.r, .arten-bueb-layout .bueb-tbl th.r{white-space:nowrap}
+.bueb-tbl .col-pruefe{width:1%;padding-left:4px;vertical-align:middle}
+.bueb-beleg-zeile{display:none}
 @media (max-width:900px){
   .arten-zuordnung,.arten-bueb-layout{grid-template-columns:1fr}
   .arten-karten{max-height:none}
-  .arten-bueb-layout .beleg-klapp > summary{display:block}
+  .arten-bueb-layout .beleg-spalte{display:none}
+  .bueb-beleg-zeile{display:table-row}
+  .zeile-beleg{margin:0 0 10px;border:1px solid var(--line);border-radius:8px;background:#FFFEFA}
+  .zeile-beleg > summary{display:block;padding:8px 10px;cursor:pointer;font-weight:700;font-size:13px}
+  .zeile-beleg[open] > summary{border-bottom:1px solid var(--line)}
+  .zeile-beleg .beleg-stapel{padding:8px;max-height:none;overflow:auto}
+  .arten-bueb-layout{padding-bottom:92px}
+  .arten-bueb-layout + .actions{position:sticky;bottom:0;z-index:8;background:var(--paper);padding-top:8px;padding-bottom:8px}
+  .arten-bueb-layout .bueb-tbl thead{display:none}
+  .arten-bueb-layout .bueb-tbl,
+  .arten-bueb-layout .bueb-tbl tbody,
+  .arten-bueb-layout .bueb-tbl tr.bueb-daten{display:block;width:100%}
+  .arten-bueb-layout .bueb-tbl tr.bueb-daten{
+    border:1px solid var(--line);border-radius:8px;padding:8px 10px 6px;margin:0 0 8px;background:#FFFEFA;
+  }
+  .arten-bueb-layout .bueb-tbl tr.bueb-daten.zeile-quelle{background:#FBF3DC}
+  .arten-bueb-layout .bueb-tbl tr.bueb-daten td{
+    display:flex;justify-content:space-between;align-items:center;gap:8px;
+    width:auto;border:0;padding:3px 0;
+  }
+  .arten-bueb-layout .bueb-tbl tr.bueb-daten td.col-konto{font-size:11px;color:var(--muted);padding-bottom:0}
+  .arten-bueb-layout .bueb-tbl tr.bueb-daten td:nth-child(2){display:block;font-weight:700}
+  .arten-bueb-layout .bueb-tbl tr.bueb-daten td[data-label]::before{
+    content:attr(data-label);font-size:12px;color:var(--muted);font-weight:400;margin-right:auto;
+  }
+  .arten-bueb-layout .bueb-tbl .col-pm{display:flex}
+  .arten-bueb-layout .bueb-tbl tr.bueb-daten td.col-pruefe{justify-content:flex-end;padding-top:6px}
+  .arten-bueb-layout .bueb-tbl tr.sum{display:none}
+  .arten-bueb-layout .card.kette{max-height:none;overflow:visible}
 }
 @media (prefers-reduced-motion:reduce){
   .zug-geist{display:none}

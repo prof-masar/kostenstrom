@@ -71,8 +71,22 @@ def fuelle_kette(page, werte, reduced=True):
 def fuelle_bueb(page, reduced=True):
     if reduced:
         setze_reduced(page, True)
+    loes = page.evaluate("() => window.__kostenstrom.loesungArten()")
     ids = page.evaluate("() => [...document.querySelectorAll('input[data-bueb]')].map((el) => el.dataset.bueb)")
+    def _fmt(val):
+        if val in ("", None):
+            return ""
+        return fmt(val)
     for kid in ids:
+        unv = page.locator(f"input[data-bueb-id='{kid}'][data-bueb-spalte='unveraendert']")
+        minus = page.locator(f"input[data-bueb-id='{kid}'][data-bueb-spalte='minus']")
+        plus = page.locator(f"input[data-bueb-id='{kid}'][data-bueb-spalte='plus']")
+        if unv.count():
+            unv.fill(_fmt(loes.get("buebUnveraendert", {}).get(kid)))
+        if minus.count():
+            minus.fill(_fmt(loes.get("buebMinus", {}).get(kid)))
+        if plus.count():
+            plus.fill(_fmt(loes.get("buebPlus", {}).get(kid)))
         page.locator(f"button[data-gleich-bueb-btn='{kid}']").click()
         page.wait_for_timeout(40 if reduced else 1500)
     if reduced:
@@ -296,20 +310,20 @@ def durchlauf(page, label, shots=False):
             page.wait_for_timeout(200)
             assert page.get_by_role("heading", name="Kostenartenrechnung").count() or page.locator("h2").inner_text().startswith("Kostenarten")
 
-    # --- Arten: zuordnen, BÜB ausfüllen, prüfen ---
-    if page.locator("[data-arten-phase='zuordnung']").count():
-        page.locator("[data-arten-phase='zuordnung']").click()
-        page.wait_for_timeout(80)
-    soll = page.evaluate("() => window.__kostenstrom.ART_SOLL")
-    for kid, zone in soll.items():
-        if page.locator(f"[data-beleg='{kid}']").count():
-            page.locator(f"[data-beleg='{kid}']").click()
-            page.locator(f"[data-zone='{zone}']").click()
-            page.wait_for_timeout(40)
-    page.locator("[data-arten-phase='bueb']").click()
+    # --- Arten: BÜB ausfüllen und prüfen, ohne eigenen Zuordnungsschritt ---
+    assert page.locator("[data-arten-phase='zuordnung']").count() == 0, f"{label}: Zuordnungsschritt ist noch da"
+    assert page.locator("#btnPruefeArten").inner_text().strip() == "BÜB prüfen", f"{label}: Prüfknopf heißt nicht BÜB prüfen"
+    # Beleg zur Zeile ist anklickbar und hebt den Beleg hervor
+    btn_miete = page.locator("[data-zeige-beleg='beleg-miete']").first
+    assert btn_miete.count(), f"{label}: Beleg-Knopf an der Zeile fehlt"
+    btn_miete.click()
     page.wait_for_timeout(80)
-    bueb = page.evaluate("() => window.__kostenstrom.loesungArten().buebKosten")
+    assert page.locator(".bueb-daten[data-bueb-zeile='miete'].zeile-quelle").count(), f"{label}: Miete-Zeile nach Belegklick nicht hervorgehoben"
     fuelle_bueb(page, reduced=True)
+    # Zeile prüfen gibt Rückmeldung, ohne den ganzen Bogen zu verlangen
+    page.locator("[data-pruefe-zeile='miete']").click()
+    page.wait_for_timeout(80)
+    assert "ok" in (page.locator("input[data-bueb='miete']").evaluate("el => el.className")), f"{label}: Zeile prüfen markiert Miete nicht"
     page.locator("#btnPruefeArten").click()
     page.wait_for_timeout(1300 if shots else 400)
     assert alle_ausgefuellt(page, "data-bueb"), f"{label} BÜB-Felder leer nach Prüfen"
