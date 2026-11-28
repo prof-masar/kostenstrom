@@ -312,6 +312,7 @@ function buebSummeHtml(paket) {
       <td class="r col-pm" data-bueb-summe="plus">${formatBuebSumme(s.sum.plus, s.hat.plus)}</td>
       <td class="r" data-bueb-summe="kosten">${formatBuebSumme(s.sum.kosten, s.hat.kosten)}</td>
       <td class="col-pruefe"></td>
+      <td class="col-zeile-beleg"></td>
     </tr>`;
 }
 
@@ -379,22 +380,15 @@ function renderArten() {
       <td class="col-konto">${r.konto}</td>
       <td title="${r.bezeichnung}">
         ${artKurz}
-        <button type="button" class="beleg-zeile-btn" data-zeige-beleg="${doc ? doc.id : ""}" data-zeige-zeile="${r.kostenart_id}">Beleg: ${titelKurz}</button>
+        <button type="button" class="beleg-zeile-btn" data-zeige-beleg="${doc ? doc.id : ""}" data-zeige-zeile="${r.kostenart_id}" aria-expanded="${belegOffen ? "true" : "false"}">Beleg: ${titelKurz}</button>
       </td>
       <td class="r" data-gleich-zelle="aufwand" data-label="Aufwand">${formatEur(r.aufwand)}</td>
       <td class="r col-unv" data-label="unverändert">${feld("unveraendert", "Unverändert")}</td>
       <td class="r col-pm" data-gleich-zelle="minus" data-label="−">${feld("minus", "Abgrenzung minus")}</td>
       <td class="r col-pm" data-gleich-zelle="plus" data-label="+">${feld("plus", "Abgrenzung plus")}</td>
       <td class="r" data-label="Kosten"><span class="feld-wrap">${feld("kosten", "Kosten")}<button type="button" class="btn-gleich" data-gleich-bueb-btn="${r.kostenart_id}" aria-label="Kosten ${r.bezeichnung} rechnen">=</button>${haken}</span></td>
-      <td class="col-pruefe"><button type="button" class="btn ghost btn-zeile-pruefe" data-pruefe-zeile="${r.kostenart_id}">prüfen</button></td>
-    </tr>
-    <tr class="bueb-beleg-zeile" data-bueb-beleg-row="${r.kostenart_id}">
-      <td colspan="8">
-        <details class="zeile-beleg"${belegOffen ? " open" : ""}>
-          <summary>Beleg zur Zeile: ${titelKurz}</summary>
-          <div class="beleg-stapel">${doc ? renderRechnung(doc) : ""}</div>
-        </details>
-      </td>
+      <td class="col-pruefe"><button type="button" class="btn ghost btn-zeile-pruefe" data-pruefe-zeile="${r.kostenart_id}" aria-label="Zeile ${r.bezeichnung} prüfen"><span class="pruefe-haken" aria-hidden="true">✓</span><span class="pruefe-label">prüfen</span></button></td>
+      <td class="col-zeile-beleg">${doc ? `<div class="zeile-beleg-fach${belegOffen ? " offen" : ""}"><div class="beleg-stapel">${renderRechnung(doc)}</div></div>` : ""}</td>
     </tr>`;
   }).join("");
   const meldung = ui.meldung && String(ui.meldung.text || "").trim() ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
@@ -426,7 +420,7 @@ function renderArten() {
       ${meldung}
       <div class="bueb-tbl-wrap">
       <table class="kette-tbl kette-kompakt bueb-tbl">
-        <thead><tr><th class="col-konto">Konto</th><th>Art</th><th class="r">Aufwand</th><th class="r col-unv">unverändert</th><th class="r col-pm">−</th><th class="r col-pm">+</th><th class="r">Kosten</th><th class="col-pruefe"><span class="sr-only">Zeile prüfen</span></th></tr></thead>
+        <thead><tr><th class="col-konto">Konto</th><th>Art</th><th class="r">Aufwand</th><th class="r col-unv">unverändert</th><th class="r col-pm">−</th><th class="r col-pm">+</th><th class="r">Kosten</th><th class="col-pruefe"><span class="sr-only">Zeile prüfen</span></th><th class="col-zeile-beleg"><span class="sr-only">Beleg</span></th></tr></thead>
         <tbody>${buebRows}
           ${buebSummeHtml(stand.arten)}
         </tbody>
@@ -1222,28 +1216,16 @@ function bind() {
     ev.preventDefault();
     ev.stopPropagation();
     Object.assign(stand.arten, sammelnBueb());
+    const zeile = b.dataset.zeigeZeile;
+    const schonOffen = Boolean(zeile && ui.zeileBelegOffen === zeile);
     ui.artenBeleg = b.dataset.zeigeBeleg;
-    ui.zeileBelegOffen = b.dataset.zeigeZeile || ui.zeileBelegOffen;
-    ui.aktivesFeld = b.dataset.zeigeZeile || ui.aktivesFeld;
+    ui.zeileBelegOffen = schonOffen ? null : (zeile || ui.zeileBelegOffen);
+    ui.aktivesFeld = zeile || ui.aktivesFeld;
     ui.zugHinweis = null;
     save();
     render();
     const ziel = document.querySelector(`.bueb-daten[data-bueb-zeile="${ui.aktivesFeld}"]`);
     if (ziel) ziel.scrollIntoView({ block: "nearest" });
-  });
-  document.querySelectorAll("details.zeile-beleg").forEach((el) => {
-    el.addEventListener("toggle", () => {
-      const row = el.closest("[data-bueb-beleg-row]");
-      const id = row?.dataset.buebBelegRow;
-      if (!id) return;
-      if (el.open) {
-        ui.zeileBelegOffen = id;
-        const tr = document.querySelector(`.bueb-daten[data-bueb-zeile="${id}"]`);
-        if (tr?.dataset.buebBeleg) ui.artenBeleg = tr.dataset.buebBeleg;
-      } else if (ui.zeileBelegOffen === id) {
-        ui.zeileBelegOffen = null;
-      }
-    });
   });
   document.querySelectorAll("[data-pruefe-zeile]").forEach((b) => b.onclick = () => {
     Object.assign(stand.arten, sammelnBueb());

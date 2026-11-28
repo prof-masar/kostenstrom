@@ -330,12 +330,32 @@ def durchlauf(page, label, shots=False):
         assert sbox["y"] + sbox["height"] <= 800 + 1, f"{label}: Spende ist unterhalb von 1280×800"
         overflow = karte.evaluate("el => getComputedStyle(el).overflow + ' ' + getComputedStyle(el.querySelector('.bueb-tbl-wrap')||el).overflowY")
         assert "auto" not in overflow and "scroll" not in overflow, f"{label}: Karte scrollt noch ({overflow})"
+        n = page.locator("[data-pruefe-zeile]").count()
+        assert n >= 13, f"{label}: zu wenige Prüfen-Knöpfe ({n})"
+        for i in range(n):
+            box = page.locator("[data-pruefe-zeile]").nth(i).bounding_box()
+            assert box and cbox, f"{label}: Prüfen-Knopf {i} nicht messbar"
+            assert box["x"] + box["width"] <= cbox["x"] + cbox["width"] + 1, f"{label}: Prüfen-Knopf {i} ragt über den rechten Kartenrand"
+            assert box["x"] >= cbox["x"] - 1, f"{label}: Prüfen-Knopf {i} liegt links außerhalb der Karte"
+            assert box["y"] + box["height"] <= cbox["y"] + cbox["height"] + 2, f"{label}: Prüfen-Knopf {i} ragt unter den Kartenrand"
+        tbl = page.locator(".arten-bueb-layout .bueb-tbl")
+        tbox = tbl.bounding_box()
+        assert tbox and tbox["x"] + tbox["width"] <= cbox["x"] + cbox["width"] + 1, f"{label}: Tabelle ist breiter als die Karte"
     # Beleg zur Zeile ist anklickbar und hebt den Beleg hervor
     btn_miete = page.locator("[data-zeige-beleg='beleg-miete']").first
     assert btn_miete.count(), f"{label}: Beleg-Knopf an der Zeile fehlt"
     btn_miete.click()
     page.wait_for_timeout(80)
     assert page.locator(".bueb-daten[data-bueb-zeile='miete'].zeile-quelle").count(), f"{label}: Miete-Zeile nach Belegklick nicht hervorgehoben"
+    if "390" in label:
+        miete = page.locator(".bueb-daten[data-bueb-zeile='miete']")
+        assert miete.locator(".zeile-beleg-fach.offen .beleg-stapel").count(), f"{label}: Beleg klappt nicht in der Miete-Karte auf"
+        assert page.locator("tr.bueb-beleg-zeile, details.zeile-beleg").count() == 0, f"{label}: loser Beleg-Knopf schwebt noch zwischen den Zeilenkarten"
+        assert page.get_by_text("Beleg zur Zeile:").count() == 0, f"{label}: Text „Beleg zur Zeile“ steht noch außerhalb der Karte"
+        mbox = miete.bounding_box()
+        bbox = miete.locator(".zeile-beleg-fach.offen").bounding_box()
+        assert mbox and bbox, f"{label}: geöffneter Beleg nicht messbar"
+        assert bbox["y"] >= mbox["y"] - 1 and bbox["y"] + bbox["height"] <= mbox["y"] + mbox["height"] + 2, f"{label}: Beleg liegt nicht in der Miete-Karte"
     fuelle_bueb(page, reduced=True)
     # Zeile prüfen gibt Rückmeldung, ohne den ganzen Bogen zu verlangen
     page.locator("[data-pruefe-zeile='miete']").click()

@@ -537,7 +537,7 @@ tr.feld-aktiv input{border-color:var(--accent)}
 .arten-bueb-layout .bueb-tbl{font-size:12px;width:100%;table-layout:auto}
 .arten-bueb-layout .bueb-tbl th{padding:2px 4px}
 .arten-bueb-layout .bueb-tbl td{padding:1px 4px}
-.arten-bueb-layout .bueb-tbl input{width:4.6rem;padding:2px 4px;font-size:12px}
+.arten-bueb-layout .bueb-tbl input{width:4.4rem;padding:2px 3px;font-size:12px}
 .arten-bueb-layout .card.kette{max-height:calc(100dvh - 200px);overflow:auto;min-width:0}
 .arten-bueb-layout .bueb-tbl-wrap{overflow:auto;max-height:calc(100dvh - 280px)}
 .arten-bueb-layout .bueb-tbl thead th{position:sticky;top:0;background:#FFFEFA;z-index:2;box-shadow:0 1px 0 var(--line)}
@@ -557,23 +557,37 @@ tr.feld-aktiv input{border-color:var(--accent)}
   border-radius:6px;
 }
 .arten-bueb-layout .bueb-tbl .col-unv input,
-.arten-bueb-layout .bueb-tbl .col-pm input{width:4.5rem;padding:2px 4px}
-.btn-zeile-pruefe{padding:2px 7px;font-size:11px;margin:0;white-space:nowrap}
+.arten-bueb-layout .bueb-tbl .col-pm input{width:4.2rem;padding:2px 3px}
+.btn-zeile-pruefe{padding:2px 7px;font-size:11px;margin:0;white-space:nowrap;line-height:1.2}
+.btn-zeile-pruefe .pruefe-haken{display:none}
 .beleg-zeile-btn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:16rem}
 .arten-bueb-layout .feld-wrap{gap:3px}
 .arten-bueb-layout .bueb-tbl .col-konto{white-space:nowrap}
 .arten-bueb-layout .bueb-tbl td.r, .arten-bueb-layout .bueb-tbl th.r{white-space:nowrap}
 .bueb-tbl .col-pruefe{width:1%;padding-left:4px;vertical-align:middle}
-.bueb-beleg-zeile{display:none}
+.bueb-tbl .col-zeile-beleg,.bueb-beleg-zeile{display:none}
 @media (min-width:901px){
   .arten-bueb-layout .card.kette{max-height:none;overflow:visible;padding:8px 12px 6px}
   .arten-bueb-layout .bueb-tbl-wrap{max-height:none;overflow:visible}
-  .arten-bueb-layout .bueb-tbl{margin-bottom:0}
-  .arten-bueb-layout .bueb-tbl thead th{position:static;box-shadow:none;padding:1px 4px}
-  .arten-bueb-layout .bueb-tbl td{padding:0 4px;line-height:1.2;vertical-align:middle}
+  .arten-bueb-layout .bueb-tbl{margin-bottom:0;table-layout:fixed}
+  .arten-bueb-layout .bueb-tbl thead th{position:static;box-shadow:none;padding:1px 3px}
+  .arten-bueb-layout .bueb-tbl td{padding:0 3px;line-height:1.2;vertical-align:middle}
   .arten-bueb-layout .bueb-tbl tr.bueb-daten td{height:1.7rem}
-  .arten-bueb-layout .beleg-zeile-btn{display:inline;margin:0 0 0 7px;vertical-align:baseline}
-  .arten-bueb-layout .bueb-tbl tr.bueb-daten td:nth-child(2){white-space:nowrap}
+  .arten-bueb-layout .beleg-zeile-btn{display:inline;margin:0 0 0 6px;vertical-align:baseline;max-width:11rem}
+  .arten-bueb-layout .bueb-tbl tr.bueb-daten td:nth-child(2),
+  .arten-bueb-layout .bueb-tbl thead th:nth-child(2){white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .btn-zeile-pruefe{padding:0;width:1.45rem;height:1.45rem;font-size:13px;border-radius:6px}
+  .btn-zeile-pruefe .pruefe-haken{display:inline}
+  .btn-zeile-pruefe .pruefe-label{display:none}
+  .arten-bueb-layout .bueb-tbl .col-konto{width:3.7rem}
+  .arten-bueb-layout .bueb-tbl .col-unv,
+  .arten-bueb-layout .bueb-tbl .col-pm{width:4.9rem}
+  .arten-bueb-layout .bueb-tbl th:nth-child(3),
+  .arten-bueb-layout .bueb-tbl td:nth-child(3){width:5rem}
+  .arten-bueb-layout .bueb-tbl th:nth-child(7),
+  .arten-bueb-layout .bueb-tbl td:nth-child(7){width:6.4rem}
+  .arten-bueb-layout .bueb-tbl .col-pruefe{width:1.7rem;padding-left:2px;padding-right:0}
+  .arten-bueb-layout .bueb-tbl .col-zeile-beleg{display:none;width:0;padding:0;border:0}
   .arten-bueb-layout .arbeitskopf{margin-bottom:4px}
   .arten-bueb-layout .arbeitskopf h3{margin:0 0 2px}
   .arten-bueb-layout .card.kette .meldung{margin:4px 0 6px}
@@ -585,11 +599,25 @@ tr.feld-aktiv input{border-color:var(--accent)}
   .arten-zuordnung,.arten-bueb-layout{grid-template-columns:1fr}
   .arten-karten{max-height:none}
   .arten-bueb-layout .beleg-spalte{display:none}
-  .bueb-beleg-zeile{display:table-row}
-  .zeile-beleg{margin:0 0 10px;border:1px solid var(--line);border-radius:8px;background:#FFFEFA}
-  .zeile-beleg > summary{display:block;padding:8px 10px;cursor:pointer;font-weight:700;font-size:13px}
-  .zeile-beleg[open] > summary{border-bottom:1px solid var(--line)}
-  .zeile-beleg .beleg-stapel{padding:8px;max-height:none;overflow:auto}
+  .bueb-beleg-zeile{display:none}
+  .arten-bueb-layout .bueb-tbl tr.bueb-daten td.col-zeile-beleg{
+    display:block;width:auto;padding:0;margin:0;border:0;
+  }
+  .zeile-beleg-fach{display:none}
+  .zeile-beleg-fach.offen{
+    display:block;margin:6px 0 2px;padding-top:8px;border-top:1px solid var(--line);
+  }
+  .zeile-beleg-fach .beleg-stapel{padding:0;max-height:none;overflow:auto;max-width:100%}
+  .zeile-beleg-fach .rechnung{max-width:100%;box-sizing:border-box;font-size:10.5px;padding:5px 7px 4px}
+  .zeile-beleg-fach .rg-kopf-3{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 8px;margin-bottom:4px;padding-bottom:4px}
+  .zeile-beleg-fach .rg-kopf-3 .rg-meta{min-width:0;grid-column:1/-1;text-align:left}
+  .zeile-beleg-fach .rg-partei,.zeile-beleg-fach .rg-meta{min-width:0;overflow-wrap:anywhere}
+  .zeile-beleg-fach .rg-partei{font-size:10px;margin:0}
+  .zeile-beleg-fach .rg-titel{font-size:14px}
+  .zeile-beleg-fach .rg-leistung{margin:1px 0 3px}
+  .zeile-beleg-fach .rg-zahlung{margin:3px 0 1px}
+  .zeile-beleg-fach .rg-fuss{margin:2px 0 0}
+  .arten-bueb-layout .card.kette .meldung{top:4.6rem;z-index:6;background:var(--card);padding:4px 0}
   .arten-bueb-layout{padding-bottom:92px}
   .arten-bueb-layout + .actions{position:sticky;bottom:0;z-index:8;background:var(--paper);padding-top:8px;padding-bottom:8px}
   .arten-bueb-layout .bueb-tbl thead{display:none}
@@ -613,7 +641,8 @@ tr.feld-aktiv input{border-color:var(--accent)}
   .arten-bueb-layout .bueb-tbl .col-pm{display:flex}
   .arten-bueb-layout .bueb-tbl tr.bueb-daten td.col-pruefe{justify-content:flex-end;padding-top:6px}
   .arten-bueb-layout .bueb-tbl tr.sum{display:none}
-  .arten-bueb-layout .card.kette{max-height:none;overflow:visible}
+  .arten-bueb-layout .card.kette,
+  .arten-bueb-layout .bueb-tbl-wrap{max-height:none;overflow:visible}
 }
 @media (prefers-reduced-motion:reduce){
   .zug-geist{display:none}
