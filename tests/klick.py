@@ -35,7 +35,7 @@ def alle_ausgefuellt(page, attr):
 
 
 
-GLEICH_FELDER = ("rabattierter_preis", "zielpreis", "kassapreis", "einstandspreis")
+GLEICH_FELDER = ("rabattierter_preis", "zielpreis", "skonto", "kassapreis", "einstandspreis")
 
 
 def norm(s):
@@ -122,8 +122,14 @@ def pruefe_gleich(page, label):
     assert "1350" in norm(page.locator("input[data-feld='zielpreis']").input_value()), f"{label}: Zielpreis nicht gerechnet"
     gespeichert = page.evaluate("() => window.__kostenstrom.stand.bezug.weizenmehl.werte.zielpreis")
     assert gespeichert not in (None, ""), f"{label}: Zielpreis nicht gespeichert"
+    # Skonto-Feld bleibt eintippbar, =-Knopf rechnet 2 % vom Zielpreis
+    skonto = page.locator("input[data-feld='skonto']")
+    assert skonto.get_attribute("readonly") is None, f"{label}: Skonto sollte eintippbar sein"
+    assert page.locator("button[data-gleich-btn='skonto']").count() == 1, f"{label}: =-Knopf am Skonto fehlt"
+    page.locator("button[data-gleich-btn='skonto']").click()
+    page.wait_for_timeout(80)
+    assert "27,00" in norm(page.locator("input[data-feld='skonto']").input_value()) or "27" in norm(page.locator("input[data-feld='skonto']").input_value()), f"{label}: Skonto nicht gerechnet: {page.locator('input[data-feld=skonto]').input_value()!r}"
     # Enter füllt den Kassapreis
-    page.locator("input[data-feld='skonto']").fill(fmt(werte["skonto"]))
     page.locator("input[data-feld='kassapreis']").focus()
     page.locator("input[data-feld='kassapreis']").press("Enter")
     page.wait_for_timeout(80)
@@ -159,12 +165,10 @@ def pruefe_sperrhinweis(page, label):
     page.wait_for_timeout(150)
     text = " ".join(page.locator(".meldung").all_inner_texts())
     assert "Noch offen" in text and "Kostenstellen" not in text
-    # Weiter, obwohl Lieferungen offen sind
-    page.locator("#btnBezugWeiterHint").click()
-    page.wait_for_timeout(150)
-    text = " ".join(page.locator(".meldung").all_inner_texts())
-    assert "Noch offen" in text, f"{label}: Weiter-Hinweis fehlt: {text!r}"
-    assert "Weizenmehl" in text or "Roggenmehl" in text
+    # Kein gesperrter Weiter-Knopf, solange die Kette nicht stimmt
+    assert page.locator("#btnBezugWeiterHint").count() == 0, f"{label}: gesperrter Weiter-Knopf ist noch da"
+    assert page.locator("#btnBezugWeiter").count() == 0, f"{label}: Weiter zu den Kostenarten zu früh sichtbar"
+    assert page.get_by_role("button", name="Weiter zu den Kostenarten").count() == 0
     # leere Kästen
     leer = page.evaluate("""() => [...document.querySelectorAll('.meldung, .card.seite')].filter((el) => !el.textContent.trim()).length""")
     assert leer == 0, f"{label}: {leer} leere Kästen"
@@ -230,19 +234,26 @@ def pruefe_bezug_kurz(page, label):
     page.wait_for_timeout(80)
     setze_reduced(page, False)
     assert "1200" in norm(page.locator("input[data-feld='einstandspreis']").input_value()), f"{label}: Butter-Einstand nicht gerechnet"
-    # Kurzlieferung: nur Einstand, gold auf dem Beleg
+    # Roggenmehl: volle Kette mit 3 % Skonto und =-Knopf, Einstand nicht vorgegeben
     page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', reset: false, materialId: 'roggenmehl' })")
     page.wait_for_timeout(150)
     felder = page.evaluate("() => [...document.querySelectorAll('input[data-feld]')].map((el) => el.dataset.feld)")
-    assert felder == ["einstandspreis"], f"{label}: Roggenmehl sollte nur den Einstand zeigen: {felder}"
-    assert page.locator("[data-zug-feld='einstandspreis']").count() >= 1, f"{label}: goldener Einstand fehlt"
+    assert felder == [
+        "listeneinkaufspreis", "rabatt", "zielpreis", "skonto", "kassapreis",
+        "eigene_bezugsspesen", "einstandspreis",
+    ], f"{label}: Roggenmehl-Kette falsch: {felder}"
+    assert page.locator("[data-zug-feld='einstandspreis']").count() == 0, f"{label}: Einstand darf nicht gold auf dem Beleg stehen"
+    assert page.locator("button[data-gleich-btn='skonto']").count() == 1, f"{label}: =-Knopf am Roggen-Skonto fehlt"
     assert page.locator(".rechnung").first.get_attribute("data-stil") == "korn"
-    page.locator("[data-zug-feld='einstandspreis']").first.click()
-    page.wait_for_timeout(700)
-    val = norm(page.locator("input[data-feld='einstandspreis']").input_value())
-    assert "450,00" in val or "45000" in val.replace(",", ""), f"{label}: Einstand nicht übernommen: {val!r}"
-    roggen = page.locator(".rechnung").inner_text()
-    assert "USt" in roggen or "Skonto" in roggen, f"{label}: Roggenmehl-Rechnung wirkt unvollständig"
+    assert page.locator(".rechnung").count() >= 2, f"{label}: Speditionsrechnung fehlt bei Roggenmehl"
+    roggen = page.locator(".rechnung").first.inner_text()
+    assert "3" in roggen and "Skonto" in roggen, f"{label}: 3 % Skonto fehlt auf der Rechnung: {roggen!r}"
+    assert "USt" in roggen, f"{label}: Roggenmehl-Rechnung ohne USt"
+    assert page.locator("#btnBezugWeiterHint").count() == 0
+    werte_r = page.evaluate("() => window.__kostenstrom.loesungBezug('roggenmehl')")
+    fuelle_kette(page, werte_r, reduced=True)
+    assert "13,50" in norm(page.locator("input[data-feld='skonto']").input_value()), f"{label}: Roggen-Skonto nicht gerechnet"
+    assert "450,00" in norm(page.locator("input[data-feld='einstandspreis']").input_value()) or "450" in norm(page.locator("input[data-feld='einstandspreis']").input_value()), f"{label}: Roggen-Einstand nicht gerechnet"
     # Übrige: Sammelübersicht nur mit Einstand, ohne USt/Rabatt/Skonto
     page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', materialId: 'uebrige_rohstoffe' })")
     page.wait_for_timeout(150)
@@ -261,7 +272,7 @@ def pruefe_bezug_kurz(page, label):
         page.wait_for_timeout(80)
         stile.append(page.locator(".rechnung").first.get_attribute("data-stil"))
     assert len(set(stile)) == 4, f"{label}: Rechnungsstile nicht eindeutig: {stile}"
-    print(f"  {label}: Kurzbezug und eigene Rechnungsstile ok")
+    print(f"  {label}: Roggen-Kette, Kurzbezug übrige und eigene Rechnungsstile ok")
 
 
 def durchlauf(page, label, shots=False):

@@ -211,8 +211,8 @@ export const FALL = {
       "rabatt_prozent": 10,
       "fakturenspesen": 0.0,
       "fakturenspesen_text": "keine",
-      "skonto_prozent": 2,
-      "eigene_bezugsspesen": 9.0,
+      "skonto_prozent": 3,
+      "eigene_bezugsspesen": 13.5,
       "eigene_bezugsspesen_text": "Anteil Anfuhr zur Bäckerei",
       "einstand_je": 0.9,
       "kette": {
@@ -221,9 +221,9 @@ export const FALL = {
         "rabattierter_preis": 450.0,
         "fakturenspesen": 0.0,
         "zielpreis": 450.0,
-        "skonto": 9.0,
-        "kassapreis": 441.0,
-        "eigene_bezugsspesen": 9.0,
+        "skonto": 13.5,
+        "kassapreis": 436.5,
+        "eigene_bezugsspesen": 13.5,
         "einstandspreis": 450.0
       },
       "verbrauch": {
@@ -231,7 +231,7 @@ export const FALL = {
         "schwarzbrot": 500,
         "sachertorte": 0
       },
-      "bezug_modus": "einstand"
+      "bezug_modus": "voll"
     },
     {
       "id": "butter",

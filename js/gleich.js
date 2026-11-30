@@ -3,7 +3,7 @@ import { parseBetrag, gleicheCents, cents, fromCents, formatEur } from "./format
 import { bezugskette } from "./kalkulation.js";
 import { FALL } from "./daten.js";
 
-export const GLEICH_FELDER = ["rabattierter_preis", "zielpreis", "kassapreis", "einstandspreis"];
+export const GLEICH_FELDER = ["rabattierter_preis", "zielpreis", "skonto", "kassapreis", "einstandspreis"];
 
 const FELD_TEXT = {
   listeneinkaufspreis: "den Listeneinkaufspreis",
@@ -29,6 +29,12 @@ export const GLEICH_KETTE = {
     zeichenFeld: "fakturenspesen",
     rechnen: (a, b) => a + b,
   },
+  skonto: {
+    quellen: ["zielpreis"],
+    art: "prozent",
+    rechnen: (a, prozent) => cents((fromCents(a) * Number(prozent)) / 100),
+  },
+
   kassapreis: {
     quellen: ["zielpreis", "skonto"],
     zeichenFeld: "skonto",
@@ -47,10 +53,25 @@ export function gleichKetteFuer(material) {
   const k = material.kette || {};
   const weiterePosten = cents(k.fakturenspesen) > 0 || cents(k.skonto) > 0 || cents(k.eigene_bezugsspesen) > 0;
   const def = {};
-  if (cents(k.rabatt) > 0 && weiterePosten) def.rabattierter_preis = GLEICH_KETTE.rabattierter_preis;
+  if (cents(k.rabatt) > 0 && weiterePosten) {
+    if (cents(k.fakturenspesen) > 0) def.rabattierter_preis = GLEICH_KETTE.rabattierter_preis;
+    else {
+      def.zielpreis = {
+        quellen: ["listeneinkaufspreis", "rabatt"],
+        zeichenFeld: "rabatt",
+        rechnen: (a, b) => a - b,
+      };
+    }
+  }
   if (cents(k.fakturenspesen) > 0) def.zielpreis = GLEICH_KETTE.zielpreis;
   if (cents(k.skonto) > 0) {
-    const von = cents(k.fakturenspesen) > 0 ? "zielpreis" : "rabattierter_preis";
+    const von = (cents(k.fakturenspesen) > 0 || def.zielpreis) ? "zielpreis" : "rabattierter_preis";
+    def.skonto = {
+      quellen: [von],
+      art: "prozent",
+      prozent: material.skonto_prozent,
+      rechnen: (a) => cents((fromCents(a) * Number(material.skonto_prozent)) / 100),
+    };
     def.kassapreis = { quellen: [von, "skonto"], zeichenFeld: "skonto", rechnen: (a, b) => a - b };
   }
   if (!weiterePosten && cents(k.rabatt) > 0) {
@@ -109,6 +130,12 @@ export function sollKetteMaterial(materialId) {
 export function gleichSchritte(feld, material) {
   const def = defFuer(feld, material);
   if (!def) return [];
+  if (def.art === "prozent") {
+    return [
+      { art: "feld", id: def.quellen[0] },
+      { art: "prozent", id: "skonto-prozent" },
+    ];
+  }
   if (def.quellen.length === 1) return [{ art: "feld", id: def.quellen[0] }];
   const [links, rechts] = def.quellen;
   return [
@@ -153,10 +180,17 @@ export function pruefeGleichFeld(werte, feld, soll, material) {
       problem,
     };
   }
-  const startCents = wertCents(werte, def.quellen[0]);
-  const ergebnis = def.quellen.length === 1
-    ? def.rechnen(startCents)
-    : def.rechnen(startCents, wertCents(werte, def.quellen[1]));
+  const basisCents = wertCents(werte, def.quellen[0]);
+  const startCents = def.art === "prozent" ? 0 : basisCents;
+  let ergebnis;
+  if (def.art === "prozent") {
+    const pct = def.prozent;
+    ergebnis = pct != null ? def.rechnen(basisCents, pct) : soll.skonto;
+  } else if (def.quellen.length === 1) {
+    ergebnis = def.rechnen(basisCents);
+  } else {
+    ergebnis = def.rechnen(basisCents, wertCents(werte, def.quellen[1]));
+  }
   return { ok: true, fehlt, falsch, hinweis: null, ergebnis, startCents, schritte: gleichSchritte(feld, material), problem: null };
 }
 

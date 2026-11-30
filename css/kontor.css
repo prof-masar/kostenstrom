@@ -896,3 +896,70 @@ body.reduced .gold-leuchten,body.reduced tr.gold-leuchten td,body.reduced tr.que
   .bezug-layout .rechnung.stil-atelier .rg-wort,
   .bezug-layout .rechnung.stil-atelier .rg-titel{font-size:20.7px}
 }
+
+.kette-hilfe{font-size:12.5px;margin:0 0 4px}
+.bueb-intro{font-size:12.5px;margin:0}
+.traeger-hilfe{font-size:13px}
+.lehrer-hilfe{font-size:13px;margin-top:8px}
+button.zug.gold-leuchten{border-color:var(--gold-dark)}
+
+/* Beamer und große Bildschirme: etwas größere Schrift. Handy (bis 600px) bleibt unverändert. */
+@media (min-width:1280px){
+  html{font-size:17px}
+  .brand h1{font-size:24px}
+  .brand .sub{font-size:14.5px}
+  .pill{font-size:12px;padding:5px 11px}
+  .btn{font-size:15px;padding:9px 18px}
+  h3{font-size:20px}
+  main.inhalt h2{font-size:1.85rem}
+  .bezug-intro{font-size:15px}
+  .kette-hilfe,.bueb-intro{font-size:14px}
+  .traeger-hilfe,.lehrer-hilfe,.actions .hint{font-size:14.5px}
+  .kette-tbl,.kette-kompakt{font-size:16px}
+  .kette-tbl th{font-size:12px}
+  .kette-tbl input,.kette-kompakt input{font-size:17px}
+  .bezug-kette .kette-kompakt{font-size:15.5px}
+  .bezug-kette .kette-kompakt input{font-size:16.5px;width:8.2rem}
+  .bezug-kette .kette-kompakt .gleich-zeile input{width:7rem}
+  .btn-gleich{width:1.85rem;height:1.85rem;font-size:16px}
+  table.fine{font-size:14px}
+  table.fine th{font-size:11px}
+  .meldung{font-size:16px}
+  .arten-bueb-layout .bueb-tbl{font-size:13.5px}
+  .arten-bueb-layout .bueb-tbl input{font-size:13.5px;width:4.8rem}
+  .station-fortschritt button{font-size:11px}
+  .st-card p{font-size:14.5px}
+  .st-card .amt{font-size:22px}
+  .preis{font-size:32px}
+  input.preis-in{font-size:24px}
+  .szene-app .overlay p{font-size:16px}
+  .chip{font-size:13px}
+  .foot,.fuss-klein{font-size:12px}
+  .bezug-layout .rechnung{font-size:14.6px}
+  .bezug-layout .rechnung.sped{font-size:14px}
+  .bezug-layout .rg-partei,
+  .bezug-layout .rg-meta,
+  .bezug-layout .rg-zahlung,
+  .bezug-layout .rg-leistung,
+  .bezug-layout .rg-wort2,
+  .bezug-layout .rg-einstand-k,
+  .bezug-layout .rechnung.stil-sennerei .rg-partei,
+  .bezug-layout .rechnung.stil-sennerei .rg-meta-light,
+  .bezug-layout .rechnung.stil-korn .rg-ort,
+  .bezug-layout .rechnung.stil-atelier .rg-wort2{font-size:13.8px}
+  .bezug-layout .rg-rolle,
+  .bezug-layout .rg-pos th,
+  .bezug-layout .rg-fuss{font-size:11.4px}
+  .bezug-layout .rg-iban,
+  .bezug-layout .rg-adr,
+  .bezug-layout .rg-badge{font-size:12.5px}
+  .bezug-layout .rg-titel{font-size:21px}
+  .bezug-layout .rechnung.stil-muehle .rg-wort{font-size:27px}
+  .bezug-layout .rechnung.stil-muehle .rg-wort2{font-size:16px}
+  .bezug-layout .rechnung.stil-muehle .rg-titel{font-size:24.5px}
+  .bezug-layout .rechnung.stil-sennerei .rg-wort{font-size:18.5px}
+  .bezug-layout .rechnung.stil-sennerei .rg-titel{font-size:19.5px}
+  .bezug-layout .rechnung.stil-korn .rg-wort{font-size:30px}
+  .bezug-layout .rechnung.stil-atelier .rg-wort,
+  .bezug-layout .rechnung.stil-atelier .rg-titel{font-size:22px}
+}

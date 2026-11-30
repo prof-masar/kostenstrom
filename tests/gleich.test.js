@@ -24,10 +24,10 @@ describe("=-Felder der Bezugskette", () => {
   const soll = sollKetteMaterial("weizenmehl");
   const voll = loesungBezug("weizenmehl");
 
-  it("kennt die vier Ergebnisfelder", () => {
-    assert.deepEqual(GLEICH_FELDER, ["rabattierter_preis", "zielpreis", "kassapreis", "einstandspreis"]);
+  it("kennt die Ergebnisfelder einschließlich Skonto", () => {
+    assert.deepEqual(GLEICH_FELDER, ["rabattierter_preis", "zielpreis", "skonto", "kassapreis", "einstandspreis"]);
     assert.equal(istGleichFeld("zielpreis"), true);
-    assert.equal(istGleichFeld("skonto"), false);
+    assert.equal(istGleichFeld("skonto"), true);
   });
 
   it("rechnet den Zielpreis aus rabattiertem Preis plus Fakturenspesen", () => {
@@ -131,6 +131,36 @@ describe("=-Felder der Bezugskette", () => {
     assert.equal(s[1].id, "fakturenspesen");
     assert.equal(s[2].art, "feld");
     assert.equal(s[2].id, "fakturenspesen");
+  });
+
+  it("rechnet das Skonto vom richtigen Zielpreis, auch ohne Eintippen", () => {
+    const weizen = FALL.materialien.find((x) => x.id === "weizenmehl");
+    const werte = { ...voll, skonto: "", kassapreis: "", einstandspreis: "" };
+    const r = pruefeGleichFeld(werte, "skonto", soll, weizen);
+    assert.equal(r.ok, true);
+    assert.equal(fromCents(r.ergebnis), 27);
+    assert.equal(r.startCents, 0);
+    assert.deepEqual(r.schritte.map((s) => s.art + ":" + s.id), ["feld:zielpreis", "prozent:skonto-prozent"]);
+  });
+
+  it("rechnet bei Roggenmehl 3 % Skonto vom Zielpreis und lässt den Einstand bei 450,00", () => {
+    const m = FALL.materialien.find((x) => x.id === "roggenmehl");
+    const sollR = sollKetteMaterial("roggenmehl");
+    assert.equal(m.skonto_prozent, 3);
+    assert.equal(m.bezug_modus, "voll");
+    assert.equal(fromCents(sollR.einstandspreis), 450);
+    assert.equal(fromCents(sollR.skonto), 13.5);
+    const r = pruefeGleichFeld(
+      { listeneinkaufspreis: 500, rabatt: 50, zielpreis: 450 },
+      "skonto",
+      sollR,
+      m,
+    );
+    assert.equal(r.ok, true);
+    assert.equal(fromCents(r.ergebnis), 13.5);
+    const ohneZiel = pruefeGleichFeld({ listeneinkaufspreis: 500, rabatt: 50 }, "skonto", sollR, m);
+    assert.equal(ohneZiel.ok, false);
+    assert.equal(ohneZiel.problem, "zielpreis");
   });
 });
 

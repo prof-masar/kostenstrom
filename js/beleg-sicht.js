@@ -22,7 +22,7 @@ export function zugKnopf(marke, text, extra = "") {
   let aria = marke.label || text;
   if (marke.art === "ust") aria = `${marke.label || "Umsatzsteuer"} – gehört nicht in die Kette`;
   else if (marke.art === "brutto") aria = `${marke.label || "Bruttobetrag"} – enthält USt, nicht in die Kette`;
-  else if (marke.art === "skonto-prozent") aria = `${marke.label} – den Euro-Betrag selbst rechnen`;
+  else if (marke.art === "skonto-prozent") aria = `${marke.label} – den Euro-Betrag selbst rechnen oder auf = tippen`;
   else aria = `${marke.label || "Betrag"} ${text} in die Kette setzen`;
   return `<button type="button" class="${cls}"
       data-zug-art="${esc(marke.art)}"

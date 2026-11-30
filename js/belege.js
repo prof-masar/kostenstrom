@@ -346,7 +346,7 @@ export function bewerteZug(marke, zielFeld) {
     return {
       ok: false,
       grund: "skonto-prozent",
-      hinweis: `${formatPct(marke.wert)} Skonto stehen in den Zahlungsbedingungen. Den Euro-Betrag rechnest du vom Zielpreis (vom Hundert).`,
+      hinweis: `${formatPct(marke.wert)} Skonto stehen in den Zahlungsbedingungen. Den Euro-Betrag rechnest du vom Zielpreis (vom Hundert) oder tippst auf =, wenn der Zielpreis stimmt.`,
     };
   }
   if (marke.art === "hinweis") {

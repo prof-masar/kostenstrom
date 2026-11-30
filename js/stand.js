@@ -42,7 +42,9 @@ export function ketteZeilenFuer(material) {
   const weiterePosten = cents(k.fakturenspesen) > 0 || cents(k.skonto) > 0 || cents(k.eigene_bezugsspesen) > 0;
   if (cents(k.rabatt) > 0) {
     zeilen.push(["rabatt", `− ${rabattName}`]);
-    if (weiterePosten) zeilen.push(["rabattierter_preis", "= rabattierter Preis"]);
+    if (weiterePosten && cents(k.fakturenspesen) > 0) {
+      zeilen.push(["rabattierter_preis", "= rabattierter Preis"]);
+    }
   }
   if (cents(k.fakturenspesen) > 0) {
     zeilen.push(["fakturenspesen", "+ Fakturenspesen"]);

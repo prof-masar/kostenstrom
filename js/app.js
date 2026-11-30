@@ -280,7 +280,7 @@ function renderBezug() {
     ? `<button type="button" class="btn" data-go="arten" id="btnBezugWeiter">Weiter zu den Kostenarten</button>`
     : (st.fertig && naechste
       ? `<button type="button" class="btn" id="btnBezugWeiterMaterial">Weiter zu ${naechste.name}</button>`
-      : `<button type="button" class="btn ghost" id="btnBezugWeiterHint">Weiter zu den Kostenarten</button>`);
+      : "");
   const aktion = actions(`
       <button type="button" class="btn" id="btnPruefeBezug">Kette prüfen</button>
       ${weiterBtn}
@@ -303,7 +303,7 @@ function renderBezug() {
       <div class="card kette bezug-kette${ui.spieleOk ? " just-ok" : ""}">
         ${stempel}
         <h3>${m.name}${m.menge && m.einheit !== "Lieferung" ? `, ${formatEur(m.menge, { minDecimals: 0, maxDecimals: 0 })} ${m.einheit}` : ""}</h3>
-        <p class="muted" style="font-size:12.5px;margin:0 0 4px">${kurz
+        <p class="muted kette-hilfe">${kurz
       ? "Nur der Einstandspreis fehlt noch. USt bleibt draußen."
       : (m.lieferbedingung === "frei Haus"
         ? "Mengenrabatt, Zustellung frei Haus, kein Skonto. USt nicht in die Kette."
@@ -435,7 +435,7 @@ function renderArten() {
   const meldung = ui.meldung && String(ui.meldung.text || "").trim() ? `<div class="meldung ${ui.meldung.typ}">${ui.meldung.text}</div>` : "";
   const artenAktion = actions(`
       <button type="button" class="btn" id="btnPruefeArten">BÜB prüfen</button>
-      ${stand.arten.fertig ? `<button type="button" class="btn" data-go="stellen">Weiter zu den Kostenstellen</button>` : `<button type="button" class="btn ghost" id="btnArtenHint">Weiter zu den Kostenstellen</button>`}
+      ${stand.arten.fertig ? `<button type="button" class="btn" data-go="stellen">Weiter zu den Kostenstellen</button>` : ""}
     `);
   const buebStempel = stand.arten.fertig ? `<div class="stempel-stimmt${ui.spieleOk ? " anim" : " ruhe"}" aria-hidden="true">Stimmt</div>` : "";
   const tabs = docs.map((d) =>
@@ -455,7 +455,7 @@ function renderArten() {
       <div class="arbeitskopf">
         <div>
           <h3>Betriebsüberleitungsbogen</h3>
-          <p class="muted bueb-intro" style="font-size:12.5px;margin:0">Klick den Beleg zur Zeile. Unverändert oder Abgrenzung (− raus, + hinein), dann Zeile oder Bogen prüfen.</p>
+          <p class="muted bueb-intro">Klick den Beleg zur Zeile. Unverändert oder Abgrenzung (− raus, + hinein), dann Zeile oder Bogen prüfen.</p>
         </div>
       </div>
       ${meldung}
@@ -612,7 +612,7 @@ function renderStellen() {
     </div>
     ${actions(`
       <button type="button" class="btn" id="btnPruefeStellen">Kostenstellen prüfen</button>
-      ${stand.stellen.fertig ? `<button type="button" class="btn" data-go="traeger">Weiter zu Träger und Preis</button>` : `<button type="button" class="btn ghost" id="btnStellenHint">Weiter zu Träger und Preis</button>`}
+      ${stand.stellen.fertig ? `<button type="button" class="btn" data-go="traeger">Weiter zu Träger und Preis</button>` : ""}
     `)}
   </main>`;
 }
@@ -656,7 +656,7 @@ function renderTraeger() {
         <tr><td>+ VwGK 20 % / VtGK 10 %</td><td class="r">${formatEur(fromCents(kal.vwgk + kal.vtgk))}</td></tr>
         <tr class="sum"><td>Selbstkosten</td><td class="r">${formatEur(fromCents(kal.selbstkosten))}</td></tr>
       </table>
-      <p class="muted" style="font-size:13px">${jeHinweis}</p>
+      <p class="muted traeger-hilfe">${jeHinweis}</p>
       <p style="margin:8px 0 4px"><label>Nettoverkaufspreis je ${p.einheit}<br>
         <input class="preis-in" inputmode="decimal" data-nvp="${p.id}" value="${show}"> €</label></p>
       ${ust ? `<p>USt 10 %: ${formatEur(fromCents(ust.ust), { withEuro: true })} · Bruttoverkaufspreis <strong>${formatEur(fromCents(ust.bvp), { withEuro: true })}</strong></p>` : `<p class="muted">10 % USt kommen auf den Nettopreis und ergeben den Bruttopreis.</p>`}
@@ -673,7 +673,7 @@ function renderTraeger() {
       ${be}
     </div>
     ${actions(`
-      ${erg.komplett ? `<button type="button" class="btn" id="btnZumEnde">Zum Betriebsergebnis</button>` : `<button type="button" class="btn ghost" id="btnPreisHint">Zum Betriebsergebnis</button>`}
+      ${erg.komplett ? `<button type="button" class="btn" id="btnZumEnde">Zum Betriebsergebnis</button>` : ""}
     `)}
   </main>`;
 }
@@ -725,7 +725,7 @@ function renderLehrer() {
       <div class="card">
         <h3>Stationen</h3>
         <div class="toggle"><span>Alle Stationen freischalten</span><button type="button" class="switch${stand.freiAlle?" on":""}" id="swFrei" role="switch" aria-checked="${!!stand.freiAlle}"><i></i></button></div>
-        <p class="muted" style="font-size:13px;margin-top:8px">Voreinstellung: der Reihe nach. Ohne Freischalten kommt die Klasse erst weiter, wenn eine Station geschafft ist.</p>
+        <p class="muted lehrer-hilfe">Voreinstellung: der Reihe nach. Ohne Freischalten kommt die Klasse erst weiter, wenn eine Station geschafft ist.</p>
         <div class="toggle"><span>Beamer-Modus</span><button type="button" class="switch${stand.beamer?" on":""}" id="swBeamer" role="switch" aria-checked="${!!stand.beamer}"><i></i></button></div>
         <p style="margin-top:14px"><button type="button" class="btn" id="btnLoesung">Lösung dieser Station zeigen</button></p>
         <p><button type="button" class="btn ghost" id="btnReset">Stand auf diesem Gerät löschen</button></p>
@@ -799,6 +799,10 @@ function leuchteSchritt(schritt) {
   } else if (schritt.art === "zeichen") {
     const el = document.querySelector(`tr[data-kette-zeile="${schritt.id}"] .rechenzeichen`);
     if (el) leuchte(el);
+  } else if (schritt.art === "prozent") {
+    document.querySelectorAll(`[data-zug-art="${schritt.id}"]`).forEach(leuchte);
+    const zeile = document.querySelector(`tr[data-kette-zeile="skonto"] .rechenzeichen`);
+    if (zeile) leuchte(zeile);
   } else if (schritt.art === "zelle") {
     schritt.row?.querySelectorAll(`[data-gleich-zelle="${schritt.id}"]`).forEach(leuchte);
   }
@@ -1224,9 +1228,6 @@ function bind() {
     save();
     render();
   };
-  const bh = $("#btnBezugWeiterHint");
-  if (bh) bh.onclick = () => { hinten(hinweisStationOffen(stand, "bezug"), "info"); render(); };
-
   // Arten: Beleg zur Zeile hervorheben, Zeile oder ganzen Bogen prüfen
   function highlightArtenBeleg(docId) {
     ui.artenBeleg = docId;
@@ -1309,8 +1310,6 @@ function bind() {
       ui.spieleOk = false;
     }
   };
-  const ah = $("#btnArtenHint");
-  if (ah) ah.onclick = () => { hinten(hinweisStationOffen(stand, "arten"), "info"); render(); };
 
   // Stellen
   document.querySelectorAll("[data-phase]").forEach((b) => b.onclick = () => { ui.stellenPhase = b.dataset.phase; ui.meldung = null; render(); });
@@ -1412,8 +1411,6 @@ function bind() {
       ui.spieleOk = false;
     }
   };
-  const sh = $("#btnStellenHint");
-  if (sh) sh.onclick = () => { hinten(hinweisStationOffen(stand, "stellen"), "info"); render(); };
 
   document.querySelectorAll("[data-nvp]").forEach((inp) => {
     inp.addEventListener("input", () => {
@@ -1434,8 +1431,6 @@ function bind() {
     stand.station = "ende";
     save(); render();
   };
-  const ph = $("#btnPreisHint");
-  if (ph) ph.onclick = () => { hinten(hinweisStationOffen(stand, "traeger"), "info"); render(); };
 
   // Lehrer
   const swf = $("#swFrei");

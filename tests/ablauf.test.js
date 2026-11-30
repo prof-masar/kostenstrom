@@ -76,11 +76,20 @@ describe("Bezug und typischer Fehler", () => {
   });
 
   it("nimmt bei einer Kurzlieferung nur den Einstandspreis ab", () => {
-    const r = bezugAbschliessen(leererStand(), "roggenmehl", { einstandspreis: 450 });
+    const r = bezugAbschliessen(leererStand(), "uebrige_rohstoffe", { einstandspreis: 997 });
     assert.equal(r.test.fertig, true);
-    const leer = bezugAbschliessen(leererStand(), "roggenmehl", {});
+    const leer = bezugAbschliessen(leererStand(), "uebrige_rohstoffe", {});
     assert.equal(leer.test.fertig, false);
     assert.ok(leer.test.fehlt.includes("einstandspreis"));
+  });
+
+  it("nimmt bei Roggenmehl die volle Kette mit 3 % Skonto ab", () => {
+    const r = bezugAbschliessen(leererStand(), "roggenmehl", loesungBezug("roggenmehl"));
+    assert.equal(r.test.fertig, true);
+    assert.equal(r.stand.bezug.roggenmehl.werte.skonto, 13.5);
+    assert.equal(r.stand.bezug.roggenmehl.werte.einstandspreis, 450);
+    const nurEinstand = bezugAbschliessen(leererStand(), "roggenmehl", { einstandspreis: 450 });
+    assert.equal(nurEinstand.test.fertig, false);
   });
 });
 
