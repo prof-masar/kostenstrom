@@ -149,16 +149,16 @@ describe("=-Felder der Bezugskette", () => {
     assert.equal(m.skonto_prozent, 3);
     assert.equal(m.bezug_modus, "voll");
     assert.equal(fromCents(sollR.einstandspreis), 450);
-    assert.equal(fromCents(sollR.skonto), 13.5);
+    assert.equal(fromCents(sollR.skonto), 12);
     const r = pruefeGleichFeld(
-      { listeneinkaufspreis: 500, rabatt: 50, zielpreis: 450 },
+      { listeneinkaufspreis: 500, rabatt: 100, zielpreis: 400 },
       "skonto",
       sollR,
       m,
     );
     assert.equal(r.ok, true);
-    assert.equal(fromCents(r.ergebnis), 13.5);
-    const ohneZiel = pruefeGleichFeld({ listeneinkaufspreis: 500, rabatt: 50 }, "skonto", sollR, m);
+    assert.equal(fromCents(r.ergebnis), 12);
+    const ohneZiel = pruefeGleichFeld({ listeneinkaufspreis: 500, rabatt: 100 }, "skonto", sollR, m);
     assert.equal(ohneZiel.ok, false);
     assert.equal(ohneZiel.problem, "zielpreis");
   });

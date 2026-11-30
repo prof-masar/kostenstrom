@@ -178,9 +178,11 @@ describe("Verkürzte Bezugskalkulation", () => {
     assert.equal(m.bezug_modus, "voll");
     assert.equal(m.skonto_prozent, 3);
     assert.equal(cents(m.kette.einstandspreis), 45000);
-    assert.equal(cents(m.kette.skonto), 1350);
-    assert.equal(cents(m.kette.kassapreis), 43650);
-    assert.equal(cents(m.eigene_bezugsspesen), 1350);
+    assert.equal(cents(m.kette.skonto), 1200);
+    assert.equal(cents(m.kette.kassapreis), 38800);
+    assert.equal(cents(m.eigene_bezugsspesen), 6200);
+    assert.equal(m.rabatt_prozent, 20);
+    assert.equal(cents(m.kette.rabatt), 10000);
     const { docs } = belegeBezug("roggenmehl");
     const lief = docs.find((d) => d.typ === "lieferantenrechnung");
     const sped = docs.find((d) => d.typ === "speditionsrechnung");
@@ -189,7 +191,7 @@ describe("Verkürzte Bezugskalkulation", () => {
     assert.equal(lief.stil, "korn");
     assert.equal(lief.zahlung.skontoProzent, 3);
     assert.equal(cents(lief.netto), cents(m.kette.zielpreis));
-    assert.equal(cents(sped.netto), 1350);
+    assert.equal(cents(sped.netto), 6200);
     assert.equal(lief.marks.some((x) => x.feld === "einstandspreis"), false);
     assert.ok(lief.marks.some((x) => x.feld === "listeneinkaufspreis"));
     const pct = lief.marks.find((x) => x.art === "skonto-prozent");
@@ -204,13 +206,13 @@ describe("Verkürzte Bezugskalkulation", () => {
     assert.deepEqual(def.skonto.quellen, ["zielpreis"]);
     assert.deepEqual(def.zielpreis.quellen, ["listeneinkaufspreis", "rabatt"]);
     const r = pruefeGleichFeld(
-      { listeneinkaufspreis: 500, rabatt: 50, zielpreis: 450 },
+      { listeneinkaufspreis: 500, rabatt: 100, zielpreis: 400 },
       "skonto",
       sollKetteMaterial("roggenmehl"),
       m,
     );
     assert.equal(r.ok, true);
-    assert.equal(r.ergebnis, 1350);
+    assert.equal(r.ergebnis, 1200);
   });
 
   it("gibt jeder Lieferung einen eigenen Belegstil", () => {

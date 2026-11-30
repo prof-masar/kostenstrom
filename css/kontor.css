@@ -260,13 +260,12 @@ main.inhalt{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 .kette-kompakt td{padding:2px 6px}
 .kette-kompakt input{padding:4px 8px;font-size:15px}
 .bausteine{margin:4px 0 6px}
-.bezug-layout .actions{position:static;background:none;margin-top:14px;padding:8px 0 0}
+.bezug-kette .actions{position:static;background:none;margin-top:10px;padding:8px 0 0}
 @media (max-width:900px){
   .bezug-layout{display:flex;flex-direction:column}
   .bezug-layout .seite{order:2}
-  .bezug-layout .actions{position:sticky;bottom:0;z-index:8;order:3;
-    background:linear-gradient(to top,var(--paper) 72%,rgba(246,241,232,0));
-    margin:0;padding:12px 4px calc(20px + env(safe-area-inset-bottom,0px))}
+  .bezug-kette .actions{position:static;background:none;order:unset;
+    margin:10px 0 0;padding:8px 0 0;justify-content:flex-end}
 }
 
 .beleg.kompakt{padding:4px 8px;margin:0 0 4px;font-size:13px;line-height:1.3}
@@ -315,11 +314,11 @@ main.inhalt{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 
 
 /* Bezug: Rechnung links, Kette rechts, Aktionen unten. Am Handy Rechnung einklappbar oben. */
-.bezug-layout{display:grid;grid-template-columns:1.08fr .92fr;grid-template-areas:"beleg kette" "aktion aktion";gap:10px;align-items:start}
+.bezug-layout{display:grid;grid-template-columns:1.08fr .92fr;grid-template-areas:"beleg kette";gap:10px;align-items:start}
 .bezug-layout .kette{align-self:start}
 .meldung:empty{display:none}
 @media (min-width:901px){
-  .bezug-layout{max-height:calc(100dvh - 208px);grid-template-rows:minmax(0,1fr) auto}
+  .bezug-layout{max-height:calc(100dvh - 208px);grid-template-rows:minmax(0,1fr)}
   .bezug-layout .beleg-spalte{min-height:0;overflow:hidden;display:flex;flex-direction:column}
   .bezug-layout .beleg-klapp{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
   .bezug-layout .beleg-stapel{flex:1;min-height:0;max-height:none}
@@ -328,15 +327,17 @@ main.inhalt{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 .bezug-layout .beleg-spalte{grid-area:beleg;min-width:0}
 .bezug-layout .kette{grid-area:kette;min-width:0}
 .bezug-layout .seite{grid-area:seite}
-.bezug-layout .actions{grid-area:aktion;position:static;background:none;margin-top:0;padding:6px 0 0}
+.bezug-kette .actions{
+  position:static;background:none;margin:10px 0 0;padding:8px 0 0;
+  justify-content:flex-end;gap:8px;
+}
 
 /* Stellen: am Handy zuerst die Schieber */
 @media (max-width:900px){
   .bezug-layout{display:flex;flex-direction:column;gap:12px}
   .bezug-layout .kette{order:1}
-  .bezug-layout .actions{position:sticky;bottom:0;z-index:8;order:2;
-    background:linear-gradient(to top,var(--paper) 72%,rgba(246,241,232,0));
-    margin:0;padding:12px 4px calc(16px + env(safe-area-inset-bottom,0px))}
+  .bezug-kette .actions{position:static;background:none;
+    margin:10px 0 0;padding:8px 0 0;justify-content:flex-end}
   .bezug-layout .seite{order:3}
   .stellen-layout{display:flex;flex-direction:column}
   .stellen-layout .stelle-mitte{order:1}
@@ -364,7 +365,7 @@ main.inhalt{padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
   .bueb-tbl .col-pm{display:none}
   .arten-bueb-layout .bueb-tbl .col-pm{display:flex}
   .bueb-tbl input{width:5.8rem;padding:4px 6px}
-  .bezug-layout .kette{padding-bottom:88px}
+  .bezug-layout .kette{padding-bottom:8px}
   .pills{padding-right:20px}
 }
 
@@ -504,7 +505,7 @@ tr.feld-aktiv input{border-color:var(--accent)}
   .beleg-klapp[open] > summary{border-radius:10px 10px 0 0;border-bottom-color:transparent}
   .beleg-klapp[open] .beleg-stapel{border:1px solid var(--line);border-top:0;padding:8px;border-radius:0 0 10px 10px;max-height:none}
   .bezug-layout .card.kette{order:1}
-  .bezug-layout .actions{order:2;position:sticky;bottom:0;z-index:8}
+  .bezug-kette .actions{position:static;background:none;justify-content:flex-end}
   .rg-titel{font-size:15px}
 }
 

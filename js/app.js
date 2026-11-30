@@ -312,8 +312,8 @@ function renderBezug() {
         ${meldung}
         ${st.fertig ? `<div class="meldung ok">Einstandspreis ${formatEur(m.kette.einstandspreis, { withEuro: true })}${formatEinstandJe(m) ? `<br>${formatEinstandJe(m)}` : ""}</div>` : ""}
         ${fertigAlle ? `<div class="meldung ok">Alle Lieferungen sitzen. Fertigungsmaterial insgesamt ${formatEur(FALL.summen.fertigungsmaterial, { withEuro: true })}.</div>` : ""}
+        ${aktion}
       </div>
-      ${aktion}
     </div>
   </main>`;
 }

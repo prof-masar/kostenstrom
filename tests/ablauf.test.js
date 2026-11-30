@@ -86,7 +86,7 @@ describe("Bezug und typischer Fehler", () => {
   it("nimmt bei Roggenmehl die volle Kette mit 3 % Skonto ab", () => {
     const r = bezugAbschliessen(leererStand(), "roggenmehl", loesungBezug("roggenmehl"));
     assert.equal(r.test.fertig, true);
-    assert.equal(r.stand.bezug.roggenmehl.werte.skonto, 13.5);
+    assert.equal(r.stand.bezug.roggenmehl.werte.skonto, 12);
     assert.equal(r.stand.bezug.roggenmehl.werte.einstandspreis, 450);
     const nurEinstand = bezugAbschliessen(leererStand(), "roggenmehl", { einstandspreis: 450 });
     assert.equal(nurEinstand.test.fertig, false);

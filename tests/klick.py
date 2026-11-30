@@ -252,7 +252,7 @@ def pruefe_bezug_kurz(page, label):
     assert page.locator("#btnBezugWeiterHint").count() == 0
     werte_r = page.evaluate("() => window.__kostenstrom.loesungBezug('roggenmehl')")
     fuelle_kette(page, werte_r, reduced=True)
-    assert "13,50" in norm(page.locator("input[data-feld='skonto']").input_value()), f"{label}: Roggen-Skonto nicht gerechnet"
+    assert "12,00" in norm(page.locator("input[data-feld='skonto']").input_value()), f"{label}: Roggen-Skonto nicht gerechnet"
     assert "450,00" in norm(page.locator("input[data-feld='einstandspreis']").input_value()) or "450" in norm(page.locator("input[data-feld='einstandspreis']").input_value()), f"{label}: Roggen-Einstand nicht gerechnet"
     # Übrige: Sammelübersicht nur mit Einstand, ohne USt/Rabatt/Skonto
     page.evaluate("() => window.__kostenstrom.vorbereiten({ station: 'bezug', materialId: 'uebrige_rohstoffe' })")
